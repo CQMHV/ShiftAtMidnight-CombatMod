@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <NuGetAudit>false</NuGetAudit>
+    <LangVersion>12</LangVersion>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Interop Include="UnityEngine.AudioModule;UnityEngine.ParticleSystemModule" />
+    <Reference Include="$(BepRoot)/plugins/ShiftAtMidnightLocalizationAPI/ShiftAtMidnightLocalizationAPI.dll" Private="false" />
+    <None Update="CombatMod.Localization.json" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="$(BepRoot)/core/0Harmony.dll;$(BepRoot)/core/BepInEx.Core.dll;$(BepRoot)/core/BepInEx.Unity.IL2CPP.dll;$(BepRoot)/core/Il2CppInterop.Runtime.dll;$(BepRoot)/core/Il2CppInterop.Common.dll;$(BepRoot)/plugins/ModSettingsMenu/ModSettingsMenu.dll" Private="false" />
+    <Interop Include="Assembly-CSharp;Fusion.Runtime;Fusion.Common;Fusion.Sockets;Il2Cppmscorlib;Il2CppSystem;UnityEngine.CoreModule;UnityEngine.UI;Unity.TextMeshPro;UnityEngine.UIModule;UnityEngine.PhysicsModule;UnityEngine.AnimationModule;UnityEngine.TextRenderingModule;AstarPathfindingProject;Unity.InputSystem" />
+    <Reference Include="@(Interop->'$(BepRoot)/interop/%(Identity).dll')" Private="false" />
+  </ItemGroup>
+</Project>
