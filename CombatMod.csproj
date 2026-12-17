@@ -3,7 +3,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <NuGetAudit>false</NuGetAudit>
     <LangVersion>12</LangVersion>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Interop Include="UnityEngine.AudioModule;UnityEngine.ParticleSystemModule" />

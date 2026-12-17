@@ -15,7 +15,7 @@ using ShiftAtMidnightLocalizationAPI.Api;
 
 namespace Midnight.Combat;
 
-[BepInPlugin(Id, "CombatMod", "1.0.0")]
+[BepInPlugin(Id, "CombatMod", "1.1.0")]
 [BepInProcess("ShiftAtMidnight.exe")]
 [BepInDependency(ShiftAtMidnightLocalizationAPI.PluginInfo.PLUGIN_GUID)]
 [BepInDependency("IceBoxStudio.ShiftAtMidnight.ModSettingsMenu")]
@@ -89,7 +89,7 @@ public sealed partial class Plugin : BasePlugin
         ModSettingsRegistry.Register(Id, new ModSettingsModOptions
         {
             Name = "CombatMod",
-            Version = "1.0.0",
+            Version = "1.1.0",
             Description = "Host rules for downed players, fighting pets and transforming impostors."
         });
         try
@@ -126,7 +126,7 @@ public sealed partial class Plugin : BasePlugin
                 Patch(typeof(InventoryManager), method, nameof(Aim), nameof(Fire));
             driver = AddComponent<Driver>();
             RegisterPetMotion();
-            Log.LogInfo("CombatMod 1.0.0 ready");
+            Log.LogInfo("CombatMod 1.1.0 ready");
         }
         catch { Unload(); throw; }
     }

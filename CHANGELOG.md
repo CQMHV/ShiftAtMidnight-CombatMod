@@ -4,6 +4,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
+**Update everyone in the lobby to 1.1.0 before playing.** The hit and room state messages have changed. Existing host configurations retain their saved values. Check pet damage and transformation chance if you want the new defaults.
+
+### Added
+
+- Synchronized pet attack motion and added downed, rescue and death animations.
+
+### Fixed
+
+- Switched pet health labels to the game's text rendering system to prevent garbled names when changing models.
+
+### Changed
+
+- Increased default pet attack damage from 15 to 50 without changing attack timing.
+- Set the default impostor transformation chance to 66%. Converted enemies patrol when idle.
+- Pets ignore retreating threats and Forest Rakes still in the forest.
+- Matched weapon range, melee timing, shotgun spread and downed hit cooldowns to the game.
+- Limited the wait for Forest Rake identification and reduced combat logging.
+- Hosts can choose the original fixed 30, custom fixed damage or a percentage of base damage (default 50%). Shotguns and thrown objects retain their dedicated player damage.
+- Pets now take damage from remote explosions, thrown objects and fire. Active stun fields slow pets without letting them trigger traps.
+- All players must use the same build for guest hits on pets and downed players. Hit messages now include the weapon's base damage.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added
@@ -20,5 +43,6 @@ All players need the same version. Install BepInEx IL2CPP, ModSettingsMenu and S
 
 Local playtesting used game version 1.0.3. Guest hit confirmation passed simulated tests and still needs a live multiplayer retest.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/releases/tag/v1.0.0
