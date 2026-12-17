@@ -80,11 +80,18 @@ internal sealed class Life
     public bool TakeHit(float damage, int players, double now) => ApplyHit(this, damage, players, now);
 
     // The standing and downed pools share one damage cooldown.
-    private bool ApplyHit(Life pool, float damage, int players, double now)
+    private bool ApplyHit(Life pool, float damage, int players, double now) =>
+        ApplyResolved(pool, Rules.PlayerDamage(damage, players), now);
+
+    public void StartHitCooldown(double now) => nextHit = now + .1;
+
+    public bool TakeResolvedHit(float damage, double now) => ApplyResolved(this, damage, now);
+
+    private bool ApplyResolved(Life pool, float damage, double now)
     {
         if (pool.Out || now < nextHit || damage <= 0 || !float.IsFinite(damage)) return false;
-        pool.Damage(Rules.PlayerDamage(damage, players));
-        nextHit = now + .1;
+        pool.Damage(damage);
+        StartHitCooldown(now);
         nextRecovery = now + 5;
         return true;
     }
@@ -108,6 +115,18 @@ internal sealed class Life
 }
 
 internal enum Kind { Player, Pet, Human, Impostor, Turned, Monster }
+internal readonly record struct FriendlyRule(int Mode, int Fixed, int Percent)
+{
+    public bool Valid => Mode is >= 0 and <= 2 && Fixed is >= 0 and <= 1000 && Percent is >= 0 and <= 500;
+    public float Damage(float power) => Mode switch
+    {
+        1 => Fixed,
+        2 => power * Percent / 100f,
+        _ => Rules.FixedFriendlyHit
+    };
+    public float WeaponHit(int mode, float power) => mode == 2 ? 10 : Damage(power);
+}
+
 internal static class Rules
 {
     public const int TurnedDamage = 10;
@@ -118,14 +137,26 @@ internal static class Rules
         distance >= radius ? 0 : distance < radius * .5f ? close : far;
     public static float RemoteBlast(float distance, float radius) =>
         distance >= radius ? 0 : distance < radius - 3.5f ? 100 : 40;
-    public static int FriendlyDamage(int weapon) => weapon == 2 ? 10 : 30;
+    public const float FixedFriendlyHit = 30;
+    public const float GunRange = 100, MeleeRange = 3;
+    public static float StrikeDelay(int mode, float power) => mode == 1 ? (power == 50 ? .27f : .45f) : .1f;
+    public const int StateHeader = 36;
+
+    // Only accept the base hits used by InventoryManager.Update for each weapon class.
+    public static bool ValidStrike(int mode, float baseDamage) => mode switch
+    {
+        0 => baseDamage is 50 or 15, // pistol, revolver, SMG
+        1 => baseDamage is 50 or 80 or 150, // brick, bat, sledgehammer
+        2 => baseDamage == 15, // one pellet
+        _ => false
+    };
 
     // Shrieking Doll Lv.1 adds 90 HP for each player, including the first.
     public static int TurnedHealth(int players) => 290 + 90 * players;
 
     public const int HealthBytes = 13;
-    public static bool ValidState(int length, int count) => length >= 24 && length <= 4096 &&
-        count >= 0 && count <= (length - 24) / HealthBytes && (length - 24 - count * HealthBytes) % 5 == 0;
+    public static bool ValidState(int length, int count) => length >= StateHeader && length <= 4096 &&
+        count >= 0 && count <= (length - StateHeader) / HealthBytes && (length - StateHeader - count * HealthBytes) % 5 == 0;
     public static bool CanAttack(Kind from, Kind to, bool down = false) => from switch
     {
         Kind.Player => true,

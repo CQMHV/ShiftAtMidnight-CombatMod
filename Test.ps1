@@ -14,8 +14,8 @@ public static class CombatChecks
     {
         Check(Rules.TurnedHealth(1)==380 && Rules.TurnedHealth(2)==470 &&
             Rules.TurnedHealth(3)==560 && Rules.TurnedHealth(4)==650, "Shrieking Doll Lv.1 health scaling");
-        Check(Rules.ValidState(24,0) && Rules.ValidState(60,2), "health and rake sections");
-        Check(!Rules.ValidState(59,2) && !Rules.ValidState(24,int.MaxValue) && !Rules.ValidState(24,-1), "reject malformed sections");
+        Check(Rules.ValidState(36,0) && Rules.ValidState(72,2), "health and rake sections");
+        Check(!Rules.ValidState(71,2) && !Rules.ValidState(36,int.MaxValue) && !Rules.ValidState(36,-1), "reject malformed sections");
         foreach (int health in new[] { 100, 150, 200 })
         {
             var hp = new Life(health);
@@ -110,7 +110,24 @@ public static class CombatChecks
         Check(Rules.PlayerDamage(Rules.TurnedDamage,1)==6 && Rules.PlayerDamage(Rules.TurnedDamage,2)==10, "converted monster");
         Check(Rules.BlastDamage(2,6,60,20)==60 && Rules.BlastDamage(3,6,60,20)==20 &&
             Rules.BlastDamage(6,6,60,20)==0, "explosion ranges");
-        Check(Rules.FriendlyDamage(0)==30 && Rules.FriendlyDamage(1)==30 && Rules.FriendlyDamage(2)==10, "weapon damage");
+        var fresh = new Life(100);
+        fresh.StartHitCooldown(1);
+        Check(!fresh.TakeResolvedHit(10,1.05) && fresh.TakeResolvedHit(10,1.11) &&
+            !fresh.TakeHit(20,2,1.12) && fresh.Hp==90, "downing and both hit paths share cooldown");
+        Check(Rules.RemoteBlast(3.49f,7)==100 && Rules.RemoteBlast(3.5f,7)==40 &&
+            Rules.RemoteBlast(7,7)==0 && Rules.RemoteBlast(5,8)==40, "remote trap ranges");
+        var rule = new FriendlyRule(2,30,50);
+        Check(rule.Valid && !new FriendlyRule(3,30,50).Valid && new FriendlyRule(0,60,80).Damage(15)==30 &&
+            new FriendlyRule(1,35,80).Damage(15)==35 && new FriendlyRule(2,35,80).Damage(50)==40, "friendly modes");
+        Check(Rules.GunRange==100 && Rules.MeleeRange==3 && Rules.StrikeDelay(1,50)==.27f &&
+            Rules.StrikeDelay(1,150)==.45f && Rules.StrikeDelay(1,80)==.45f, "stock weapon limits");
+        Check(rule.WeaponHit(2,15)==10 && rule.WeaponHit(0,15)==7.5f, "shotgun vs SMG");
+        Check(rule.Damage(50)==25 && rule.Damage(80)==40 && rule.Damage(150)==75 &&
+            rule.Damage(15)==7.5f && rule.Damage(0)==0, "half weapon damage");
+        Check(Rules.ValidStrike(0,15) && Rules.ValidStrike(0,50) && Rules.ValidStrike(1,50) &&
+            Rules.ValidStrike(1,80) && Rules.ValidStrike(1,150) && Rules.ValidStrike(2,15) &&
+            !Rules.ValidStrike(2,105) && !Rules.ValidStrike(0,float.NaN) && !Rules.ValidStrike(1,-10) &&
+            !Rules.ValidStrike(3,50), "remote weapon base damage");
         foreach (var type in Enum.GetValues<Kind>())
         {
             Check(Rules.CanAttack(Kind.Pet,type) == (type == Kind.Turned || type == Kind.Monster), "pet target");
@@ -130,8 +147,8 @@ public static class CombatChecks
 Write-Output 'Health, rescue, attack rules and conversion probabilities passed.'
 $bin = "$PSScriptRoot/bin/Release/net6.0"
 $json = Get-Content "$PSScriptRoot/CombatMod.Localization.json" -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
-$keys = 'reset','down','out','help','DownedPercent','BleedPerSecond','PetCombat','PetDamage','TurnChance'
-$keys += $keys[4..8] | ForEach-Object { $_ + 'Help' }
+$keys = 'reset','down','out','help','DownedPercent','BleedPerSecond','PetCombat','PetDamage','TurnChance','FriendlyMode','FriendlyFixed','FriendlyPercent'
+$keys += $keys[4..11] | ForEach-Object { $_ + 'Help' }
 foreach ($lang in 'ENGLISH','FRENCH','RUSSIAN','GERMAN','SPANISH','JAPANESE','SIMPLIFIED CHINESE','TRADITIONAL CHINESE','BR PORTUGESE') {
     foreach ($key in $keys) {
         if ([string]::IsNullOrWhiteSpace($json[$lang][$key])) { throw "Missing $lang/$key" }
@@ -168,7 +185,8 @@ foreach ($target in 'InventoryManager.MeleeAttack','PlayerManager.TakeDamage','P
 }
 foreach ($type in 'InventoryManager','PlayerManager') {
     $methods=$game.MainModule.GetType($type).Methods
-    foreach ($method in $methods | Where-Object Name -in 'MeleeAttack','TakeDamage','Rpc_TakeDamage') {
+    foreach ($method in $methods | Where-Object Name -in 'MeleeAttack','Shoot','ShootShotgun','ShootSMG','TakeDamage','Rpc_TakeDamage') {
+        if ($method.Parameters[0].ParameterType.FullName -ne 'System.Single') { throw "Unexpected damage type $method" }
         if ($method.Name -eq 'MeleeAttack' -and $method.Parameters[1].ParameterType.FullName -ne 'System.Int32') { throw 'Unexpected melee effect index' }
         if ($type -eq 'PlayerManager' -and $method.Parameters[2].ParameterType.FullName -ne 'System.String') { throw 'Unexpected damage source type' }
     }

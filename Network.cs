@@ -51,6 +51,7 @@ public sealed partial class Plugin
         events = null;
         enabledTransfer = false;
         received = serial = 0;
+        roomRule = default;
         nextState = nextMessage = 0;
         lastShot.Clear(); lastStrike.Clear(); peers.Clear(); shots.Clear();
     }
@@ -89,9 +90,13 @@ public sealed partial class Plugin
         }
         var rakes = All<CustomerKillingEntity>()
             .Where(r => Live(r)).Select(r => IdOf(r)).Concat(turned.Keys).Distinct().ToArray();
-        var b = Packet(State, 24 + display.Count * Rules.HealthBytes + rakes.Length * 5);
+        var b = Packet(State, Rules.StateHeader + display.Count * Rules.HealthBytes + rakes.Length * 5);
         BitConverter.TryWriteBytes(b.AsSpan(20), display.Count);
-        int i = 24;
+        var rule = Friendly;
+        BitConverter.TryWriteBytes(b.AsSpan(24), rule.Mode);
+        BitConverter.TryWriteBytes(b.AsSpan(28), rule.Fixed);
+        BitConverter.TryWriteBytes(b.AsSpan(32), rule.Percent);
+        int i = Rules.StateHeader;
         foreach (var pair in display)
         {
             BitConverter.TryWriteBytes(b.AsSpan(i), pair.Key);
@@ -197,14 +202,17 @@ public sealed partial class Plugin
                 Trace($"strike confirmed seq={BitConverter.ToInt32(b, 24)} target={BitConverter.ToUInt32(b, 28)}");
                 PlayImpact(BitConverter.ToInt32(b, 24), BitConverter.ToUInt32(b, 28));
             }
-            else if (!Host && kind == State && seq > received && b.Length >= 24)
+            else if (!Host && kind == State && seq > received && b.Length >= Rules.StateHeader)
             {
                 int count = BitConverter.ToInt32(b, 20);
                 if (!Rules.ValidState(b.Length, count)) return false;
+                var rule = new FriendlyRule(BitConverter.ToInt32(b, 24), BitConverter.ToInt32(b, 28), BitConverter.ToInt32(b, 32));
+                if (!rule.Valid) return false;
+                roomRule = rule;
                 received = seq;
                 display.Clear();
-                int end = 24 + count * Rules.HealthBytes;
-                for (int i = 24; i < end; i += Rules.HealthBytes)
+                int end = Rules.StateHeader + count * Rules.HealthBytes;
+                for (int i = Rules.StateHeader; i < end; i += Rules.HealthBytes)
                     display[BitConverter.ToUInt32(b, i)] = (BitConverter.ToSingle(b, i + 4), BitConverter.ToSingle(b, i + 8), b[i + 12] != 0);
                 classifications.Clear();
                 for (int i = end; i < b.Length; i += 5)

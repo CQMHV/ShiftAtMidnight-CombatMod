@@ -191,6 +191,7 @@ public sealed partial class Plugin
         uint id = IdOf(__instance);
         if (downed.ContainsKey(id)) return;
         downed[id] = new Life(__instance.maxHealth * scale.Value / 100f);
+        downed[id].StartHitCooldown(Time.time);
         since[id] = Time.time;
         logger.LogInfo($"Downed {id}, HP {downed[id].Hp}");
     }
@@ -249,7 +250,7 @@ public sealed partial class Plugin
         Down(__instance);
         if (!downed.TryGetValue(IdOf(__instance), out var life)) return true;
         float before = life.Hp;
-        life.Damage(__0);
+        life.TakeResolvedHit(__0, Time.time);
         if (life.Hp < before && shooter)
         {
             try { ConfirmImpact(shooter, number, IdOf(__instance)); }

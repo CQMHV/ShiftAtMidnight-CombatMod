@@ -24,7 +24,9 @@ public sealed partial class Plugin : BasePlugin
     const string Id = "CQMHV.ShiftAtMidnight.CombatMod";
     static ModLocalizer text;
     static string L(string key) => text.GetLocalizedText(key);
-    static ConfigEntry<int> bleed, petCombat, bite, chance, scale;
+    static ConfigEntry<int> bleed, petCombat, bite, chance, scale, friendlyMode, friendlyFixed, friendlyPercent;
+    static FriendlyRule roomRule;
+    static FriendlyRule Friendly => Host ? new(friendlyMode.Value, friendlyFixed.Value, friendlyPercent.Value) : roomRule;
     static readonly Dictionary<ConfigEntryBase, string> entries = new();
     static BepInEx.Logging.ManualLogSource logger;
     static readonly Harmony hooks = new(Id);
@@ -81,6 +83,9 @@ public sealed partial class Plugin : BasePlugin
         petCombat = Setting("PetCombat", 1, 1);
         bite = Setting("PetDamage", Rules.DefaultPetDamage, 1000);
         chance = Setting("TurnChance", 66, 100);
+        friendlyMode = Setting("FriendlyMode", 2, 2);
+        friendlyFixed = Setting("FriendlyFixed", 30, 1000);
+        friendlyPercent = Setting("FriendlyPercent", 50, 500);
         ModSettingsRegistry.Register(Id, new ModSettingsModOptions
         {
             Name = "CombatMod",
@@ -116,7 +121,8 @@ public sealed partial class Plugin : BasePlugin
             Patch(typeof(RemoteTrap), "Explosion", post: nameof(RemoteBlast));
             Patch(typeof(ThrownObject), "OnCollisionEnter", nameof(ThrownImpact));
             Patch(typeof(InventoryManager), "MeleeAttack", nameof(AimMelee), nameof(Fire));
-            foreach (var method in new[] { "Shoot", "ShootShotgun", "ShootSMG" })
+            Patch(typeof(InventoryManager), "ShootShotgun", nameof(AimShotgun), nameof(Fire));
+            foreach (var method in new[] { "Shoot", "ShootSMG" })
                 Patch(typeof(InventoryManager), method, nameof(Aim), nameof(Fire));
             driver = AddComponent<Driver>();
             RegisterPetMotion();

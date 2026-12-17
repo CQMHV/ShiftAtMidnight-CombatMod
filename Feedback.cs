@@ -21,9 +21,9 @@ public sealed partial class Plugin
     [ThreadStatic] static int meleeIndex;
     [ThreadStatic] static int nativeShot;
 
-    static void AimMelee(InventoryManager __instance, int __1)
+    static void AimMelee(InventoryManager __instance, float __0, int __1)
     {
-        Aim(__instance);
+        Aim(__instance, __0);
         meleeIndex = __1;
     }
 
