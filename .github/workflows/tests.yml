@@ -1,0 +1,31 @@
+name: CombatMod checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check combat rules, HUD and simulated multiplayer
+        shell: pwsh
+        run: |
+          foreach ($test in 'Test','TestSpawn','TestPets','TestFeedback','TestHud','TestRemains') {
+            pwsh -NoProfile -File "./$test.ps1"
+            if ($LASTEXITCODE) { throw "$test failed" }
+          }
+      - name: Check release notes and tracked files
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content CombatMod.csproj -Raw)).Project.PropertyGroup.Version
+          ./Get-ReleaseNotes.ps1 -Version $version
+          if (git ls-files | Where-Object { $_ -match '\.(dll|pdb|exe|zip|cfg|log)$' }) { throw 'Unexpected binary or local file' }
