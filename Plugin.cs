@@ -113,7 +113,8 @@ public sealed partial class Plugin : BasePlugin
             Patch(typeof(Pet), "EatCurrentFlesh", nameof(BiteImpact));
             Patch(typeof(Pet), "FinishEatingFlesh", nameof(Fed));
             Patch(typeof(Explosion), "PlayExplosion", post: nameof(Blast));
-            foreach (var method in new[] { "Shoot", "ShootShotgun", "MeleeAttack", "ShootSMG" })
+            Patch(typeof(InventoryManager), "MeleeAttack", nameof(AimMelee), nameof(Fire));
+            foreach (var method in new[] { "Shoot", "ShootShotgun", "ShootSMG" })
                 Patch(typeof(InventoryManager), method, nameof(Aim), nameof(Fire));
             driver = AddComponent<Driver>();
             Log.LogInfo("CombatMod 0.1.0 ready");

@@ -161,6 +161,7 @@ public sealed partial class Plugin
 
     static void NewShift()
     {
+        shots.Clear();
         var revive = players.Where(x => Out(x.Key)).Select(x => x.Value).ToArray();
         foreach (var id in locked.Keys.ToArray()) Unlock(id);
         display.Clear(); downed.Clear(); since.Clear(); replaced.Clear();
@@ -217,13 +218,35 @@ public sealed partial class Plugin
     static void Revived(PlayerManager __instance) => RemoveDown(IdOf(__instance));
     static bool AllowRevive(PlayerManager __instance) => !Host || !Out(IdOf(__instance));
 
-    static bool DamagePlayer(PlayerManager __instance, float __0, out float __state)
+    static bool DamagePlayer(PlayerManager __instance, float __0, ref string __2, out float __state)
     {
         __state = BeforeDamage(__instance);
+        PlayerManager shooter = null;
+        int number = 0;
+        if (Host && __2 != null && __2.StartsWith("CM/", StringComparison.Ordinal))
+        {
+            var fields = __2.Split('/', 4);
+            if (fields.Length == 4 && uint.TryParse(fields[1], out uint source) && int.TryParse(fields[2], out number))
+            {
+                __2 = fields[3];
+                players.TryGetValue(source, out shooter);
+            }
+        }
+        else if (Host && firing && nativeShot != 0)
+        {
+            shooter = local;
+            number = nativeShot;
+        }
         if (!Host || !Live(__instance) || !__instance.downed || __instance.dead) return true;
         Down(__instance);
         if (!downed.TryGetValue(IdOf(__instance), out var life)) return true;
+        float before = life.Hp;
         life.Damage(__0);
+        if (life.Hp < before && shooter)
+        {
+            try { ConfirmImpact(shooter, number, IdOf(__instance)); }
+            catch (Exception e) { Warn(e); }
+        }
         return false;
     }
 }

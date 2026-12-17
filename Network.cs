@@ -14,7 +14,7 @@ namespace Midnight.Combat;
 
 public sealed partial class Plugin
 {
-    const int Magic = 0x434D4231, State = 1, Status = 2, Strike = 3;
+    const int Magic = 0x434D4231, Status = 2, Strike = 3, Confirmed = 4, State = 1;
     static NetworkEvents events;
     static bool enabledTransfer;
     static int serial, received;
@@ -52,7 +52,7 @@ public sealed partial class Plugin
         enabledTransfer = false;
         received = serial = 0;
         nextState = nextMessage = 0;
-        lastShot.Clear(); peers.Clear();
+        lastShot.Clear(); peers.Clear(); shots.Clear();
     }
 
     static byte[] Packet(int kind, int size)
@@ -132,6 +132,7 @@ public sealed partial class Plugin
 
     static void NetworkTick()
     {
+        ExpireShots();
         if (!Live(local) || Time.time < nextMessage) return;
         nextMessage = Time.time + (aidTarget == 0 ? .7f : .15f);
         uint own = OwnPet();
@@ -177,8 +178,11 @@ public sealed partial class Plugin
                 }
                 else if (kind == Strike && b.Length == 40 && peers.Contains(sender.PlayerId))
                     ValidateHit(p, BitConverter.ToUInt32(b, 20), BitConverter.ToInt32(b, 24),
-                        new Vector3(BitConverter.ToSingle(b, 28), BitConverter.ToSingle(b, 32), BitConverter.ToSingle(b, 36)));
+                        new Vector3(BitConverter.ToSingle(b, 28), BitConverter.ToSingle(b, 32), BitConverter.ToSingle(b, 36)), seq);
             }
+            else if (!Host && kind == Confirmed && b.Length == 32 && Live(local) &&
+                BitConverter.ToUInt32(b, 20) == IdOf(local))
+                PlayImpact(BitConverter.ToInt32(b, 24), BitConverter.ToUInt32(b, 28));
             else if (!Host && kind == State && seq > received && b.Length >= 24)
             {
                 int count = BitConverter.ToInt32(b, 20);

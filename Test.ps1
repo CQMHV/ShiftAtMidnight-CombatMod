@@ -120,7 +120,7 @@ foreach ($m in [regex]::Matches($src,'Patch\(typeof\((\w+)\),\s*"([^"]+)"')) {
     $method = $m.Groups[2].Value
     $hooks["$class.$method"] = $class
 }
-foreach ($method in 'Shoot','ShootShotgun','MeleeAttack','ShootSMG') { $hooks["InventoryManager.$method"]='InventoryManager' }
+foreach ($method in 'Shoot','ShootShotgun','ShootSMG') { $hooks["InventoryManager.$method"]='InventoryManager' }
 foreach ($key in $hooks.Keys) {
     $class = $hooks[$key]
     $method = $key.Split('.')[-1]
@@ -128,8 +128,15 @@ foreach ($key in $hooks.Keys) {
     if (@($t.Methods | Where-Object Name -eq $method).Count -ne 1) { throw "Invalid target $key" }
 }
 if ($hooks.Count -lt 27) { throw 'Incomplete hook check' }
-foreach ($target in 'PlayerManager.Rpc_CMD_Heal','Pet.EatCurrentFlesh','Pet.FinishEatingFlesh','CustomerKillingEntity.Spawned','CustomerKillingEntity.FindNearestPlayer','CustomerKillingEntity.BeginRunToExitAndFade','CustomerKillingEntity.DealDamageToPlayer','StoreBrowseBehaviour.DealDamageToPlayer','StoreManager.DealNonLethalDamageToPlayer') {
+foreach ($target in 'InventoryManager.MeleeAttack','PlayerManager.TakeDamage','PlayerManager.Rpc_TakeDamage','PlayerManager.Rpc_CMD_Heal','Pet.EatCurrentFlesh','Pet.FinishEatingFlesh','CustomerKillingEntity.Spawned','CustomerKillingEntity.FindNearestPlayer','CustomerKillingEntity.BeginRunToExitAndFade','CustomerKillingEntity.DealDamageToPlayer','StoreBrowseBehaviour.DealDamageToPlayer','StoreManager.DealNonLethalDamageToPlayer') {
     if (!$hooks.ContainsKey($target)) { throw "Missing hook $target" }
+}
+foreach ($type in 'InventoryManager','PlayerManager') {
+    $methods=$game.MainModule.GetType($type).Methods
+    foreach ($method in $methods | Where-Object Name -in 'MeleeAttack','TakeDamage','Rpc_TakeDamage') {
+        if ($method.Name -eq 'MeleeAttack' -and $method.Parameters[1].ParameterType.FullName -ne 'System.Int32') { throw 'Unexpected melee effect index' }
+        if ($type -eq 'PlayerManager' -and $method.Parameters[2].ParameterType.FullName -ne 'System.String') { throw 'Unexpected damage source type' }
+    }
 }
 foreach ($observer in 'TraceCustomer','TraceRake','TraceStore','TraceDamage') {
     $fn = $main.Methods | Where-Object Name -eq $observer
