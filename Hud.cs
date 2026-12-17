@@ -15,8 +15,7 @@ namespace Midnight.Combat;
 public sealed partial class Plugin
 {
     static GameObject hud;
-    static Font font;
-    static readonly List<(Text Label, RectTransform Bar, RectTransform Panel)> rows = new();
+    static readonly List<(TextMeshProUGUI Label, RectTransform Bar, RectTransform Panel)> rows = new();
     static uint personalPet;
     static Vector2 playerPosition;
     static readonly List<Graphic> hiddenHealth = new();
@@ -41,7 +40,6 @@ public sealed partial class Plugin
     {
         RestoreHealth();
         if (hud) Obj.Destroy(hud);
-        if (font) Obj.Destroy(font);
         rows.Clear();
         ResetRescuePrompt();
         labels.Clear();
@@ -118,8 +116,6 @@ public sealed partial class Plugin
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            font = Obj.Instantiate(Resources.GetBuiltinResource(Il2CppType.Of<Font>(), "LegacyRuntime.ttf").Cast<Font>());
-            font.fontNames = new[] { "Microsoft YaHei UI", "Microsoft JhengHei UI", "Yu Gothic UI", "Segoe UI", "Arial" };
         }
         if (index == rows.Count)
         {
@@ -129,14 +125,15 @@ public sealed partial class Plugin
             bg.raycastTarget = false;
             var line = Rect(panel, 0, -34, 306, 4);
             line.gameObject.AddComponent<Image>().raycastTarget = false;
-            var label = Rect(panel, 6, 0, 294, 34).gameObject.AddComponent<Text>();
-            label.font = font;
+            var label = Rect(panel, 6, 0, 294, 34).gameObject.AddComponent<TextMeshProUGUI>();
             label.fontSize = 16;
-            label.supportRichText = false;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 10;
-            label.resizeTextMaxSize = 16;
+            label.richText = false;
+            label.parseCtrlCharacters = false;
+            label.alignment = TextAlignmentOptions.Center;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 10;
+            label.fontSizeMax = 16;
+            label.overflowMode = TextOverflowModes.Ellipsis;
             label.raycastTarget = false;
             rows.Add((label, line, panel));
         }
@@ -157,7 +154,9 @@ public sealed partial class Plugin
             HideHealth(local.healthText);
         }
         row.Panel.gameObject.SetActive(true);
-        row.Label.text = caption;
+        var languageFont = JSONAccess.Instance.languageFonts[SaveManager.CurrentLanguageInt];
+        if (row.Label.font != languageFont) row.Label.font = languageFont;
+        if (row.Label.text != caption) row.Label.text = caption;
         row.Bar.sizeDelta = new Vector2(306 * Mathf.Clamp01(ratio), 4);
         row.Bar.GetComponent<Image>().color = pet ? new Color(.4f, .9f, .74f) : new Color(1, .4f, .27f);
     }
@@ -242,7 +241,16 @@ public sealed partial class Plugin
         foreach (var x in players)
             if (display.ContainsKey(x.Key) && Live(x.Value)) labels[x.Key] = (x.Value.playerName, false);
         foreach (var x in animals)
-            if (display.ContainsKey(x.Key) && Live(x.Value)) labels[x.Key] = (x.Value.petName, true);
+        {
+            if (!display.ContainsKey(x.Key) || !Live(x.Value)) continue;
+            string name = x.Value.petName;
+            if (labels.TryGetValue(x.Key, out var prior) && prior.Pet && prior.Name != name)
+            {
+                var plate = x.Value.petNameText;
+                Trace($"Pet HUD name changed id={x.Key} matchesPlate={plate && plate.text == name}");
+            }
+            labels[x.Key] = (name, true);
+        }
 
         uint nearby = 0;
         if (Live(local) && !local.paused && !local.downed && !local.dead)

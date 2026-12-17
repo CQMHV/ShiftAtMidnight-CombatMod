@@ -16,6 +16,7 @@ public static class HudChecks
         public uint id;
         public bool paused,downed,dead=false;
         public string playerName,petName;
+        public TextMeshProUGUI petNameText=new();
         public Body transform=>this;
         public float position;
     }
@@ -51,6 +52,8 @@ public static class HudChecks
     static class SaveManager { public static int CurrentLanguageInt=0; }
     static GameObject CopyControl(GameObject g)=>new();
     static void Warn(Exception ex)=>throw ex;
+    static List<string> traces=new();
+    static void Trace(string message)=>traces.Add(message);
     static void ResetRescuePrompt()=>promptOwner=null;
     static InteractManager promptOwner;
     static GameObject prompt,hold;
@@ -106,6 +109,12 @@ public static class HudChecks
         Tick();
         Check(output.Count==4 && output[0]=="me    down  85 / 100" && output[1]=="far    50 / 100" &&
             output[3]=="near    down  22 / 100" && aidTarget==0);
+        animals[3].petName=animals[3].petNameText.text="巧克力<猫>";
+        Tick(); Check(output[1]=="巧克力<猫>    50 / 100" && traces.Count==1 && traces[0].EndsWith("matchesPlate=True"));
+        animals[3].petNameText=new(){text="巧克力<猫>"};
+        Tick(); Check(output[1]=="巧克力<猫>    50 / 100" && traces.Count==1);
+        animals[3].petName="far";
+        Tick(); Check(traces.Count==2 && traces[1].EndsWith("matchesPlate=False") && !traces[1].Contains("far"));
         display.Remove(2); local.downed=false; local.paused=false;
         animals[4].position=8.1f;
         Tick(); Check(output.Count==2 && slots[0]==-1 && slots[1]==0 && aidTarget==0 && restored);
