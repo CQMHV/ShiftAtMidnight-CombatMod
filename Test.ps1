@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string] $BepRoot)
+param([string] $BepRoot)
 $ErrorActionPreference = 'Stop'
 $source = Get-Content "$PSScriptRoot/Rules.cs" -Raw
 Add-Type -TypeDefinition ($source + @'
@@ -129,7 +129,7 @@ public static class CombatChecks
 [Midnight.Combat.CombatChecks]::Run()
 Write-Output 'Health, rescue, attack rules and conversion probabilities passed.'
 $bin = "$PSScriptRoot/bin/Release/net6.0"
-$json = Get-Content "$bin/CombatMod.Localization.json" -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+$json = Get-Content "$PSScriptRoot/CombatMod.Localization.json" -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
 $keys = 'reset','down','out','help','DownedPercent','BleedPerSecond','PetCombat','PetDamage','TurnChance'
 $keys += $keys[4..8] | ForEach-Object { $_ + 'Help' }
 foreach ($lang in 'ENGLISH','FRENCH','RUSSIAN','GERMAN','SPANISH','JAPANESE','SIMPLIFIED CHINESE','TRADITIONAL CHINESE','BR PORTUGESE') {
@@ -138,12 +138,17 @@ foreach ($lang in 'ENGLISH','FRENCH','RUSSIAN','GERMAN','SPANISH','JAPANESE','SI
     }
 }
 Write-Output "9 languages validated."
+$version = ([xml](Get-Content "$PSScriptRoot/CombatMod.csproj" -Raw)).Project.PropertyGroup.Version
+$src = Get-Content "$PSScriptRoot/Plugin.cs" -Raw
+foreach ($expected in @('BepInPlugin(Id, "CombatMod", "{0}")','Version = "{0}"','CombatMod {0} ready')) {
+    if (!$src.Contains(($expected -f $version))) { throw "Plugin.cs version mismatch for $expected" }
+}
+if (!$BepRoot) { return }
 Add-Type -Path "$BepRoot/core/Mono.Cecil.dll"
 $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly("$BepRoot/interop/Assembly-CSharp.dll")
 $fusion = [Mono.Cecil.AssemblyDefinition]::ReadAssembly("$BepRoot/interop/Fusion.Runtime.dll")
 $plugin = [Mono.Cecil.AssemblyDefinition]::ReadAssembly("$bin/CombatMod.dll")
 $main = $plugin.MainModule.GetType("Midnight.Combat.Plugin")
-$src = Get-Content "$PSScriptRoot/Plugin.cs" -Raw
 $hooks = @{}
 foreach ($m in [regex]::Matches($src,'Patch\(typeof\((\w+)\),\s*"([^"]+)"')) {
     $class = $m.Groups[1].Value
@@ -172,5 +177,5 @@ foreach ($observer in 'TraceCustomer','TraceRake','TraceStore','TraceDamage') {
     $fn = $main.Methods | Where-Object Name -eq $observer
     if ($fn.ReturnType.FullName -ne 'System.Void' -or ($fn.Parameters | Where-Object { $_.ParameterType.IsByReference })) { throw "Observer must not alter attacks $observer" }
 }
-if (!$main -or $plugin.Name.Version.ToString() -ne '0.1.0.0') { throw 'Unexpected plugin artifact' }
+if (!$main -or $plugin.Name.Version.ToString() -ne "$version.0") { throw 'Unexpected plugin artifact' }
 Write-Output "$($hooks.Count) game/Fusion patch targets validated against local interop."
