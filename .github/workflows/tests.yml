@@ -19,7 +19,7 @@ jobs:
       - name: Check combat rules, HUD and simulated multiplayer
         shell: pwsh
         run: |
-          foreach ($test in 'Test','TestSpawn','TestPets','TestFeedback','TestHud','TestRemains') {
+          foreach ($test in 'Test','TestSpawn','TestPets','TestHazards','TestFeedback','TestHud','TestRemains') {
             pwsh -NoProfile -File "./$test.ps1"
             if ($LASTEXITCODE) { throw "$test failed" }
           }

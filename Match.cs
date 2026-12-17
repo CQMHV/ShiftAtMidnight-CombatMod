@@ -61,6 +61,7 @@ public sealed partial class Plugin
     {
         try
         {
+            RestorePetTransforms();
             var s = StoreManager.Instance;
             if (!s || !s.Object || !s.Object.IsValid || !s.Runner || !s.Runner.IsRunning)
             {
@@ -107,7 +108,9 @@ public sealed partial class Plugin
                     }
                     else RemoveDown(pair.Key);
                 }
+                RestoreFieldSpeeds();
                 Fight(now);
+                ApplyFieldSpeeds();
                 Publish();
             }
             foreach (var pair in players)
@@ -117,6 +120,7 @@ public sealed partial class Plugin
                 else Unlock(pair.Key);
             }
             UpdateBodies();
+            UpdatePetMotion();
             UpdateHud();
             NetworkTick();
             if (!Host && pending.Count > 0) ResolveSpawns();

@@ -79,7 +79,7 @@ public sealed partial class Plugin : BasePlugin
         scale = Setting("DownedPercent", 100, 500);
         bleed = Setting("BleedPerSecond", 1, 100);
         petCombat = Setting("PetCombat", 1, 1);
-        bite = Setting("PetDamage", 15, 1000);
+        bite = Setting("PetDamage", Rules.DefaultPetDamage, 1000);
         chance = Setting("TurnChance", 66, 100);
         ModSettingsRegistry.Register(Id, new ModSettingsModOptions
         {
@@ -113,10 +113,13 @@ public sealed partial class Plugin : BasePlugin
             Patch(typeof(Pet), "EatCurrentFlesh", nameof(BiteImpact));
             Patch(typeof(Pet), "FinishEatingFlesh", nameof(Fed));
             Patch(typeof(Explosion), "PlayExplosion", post: nameof(Blast));
+            Patch(typeof(RemoteTrap), "Explosion", post: nameof(RemoteBlast));
+            Patch(typeof(ThrownObject), "OnCollisionEnter", nameof(ThrownImpact));
             Patch(typeof(InventoryManager), "MeleeAttack", nameof(AimMelee), nameof(Fire));
             foreach (var method in new[] { "Shoot", "ShootShotgun", "ShootSMG" })
                 Patch(typeof(InventoryManager), method, nameof(Aim), nameof(Fire));
             driver = AddComponent<Driver>();
+            RegisterPetMotion();
             Log.LogInfo("CombatMod 1.0.0 ready");
         }
         catch { Unload(); throw; }
@@ -124,6 +127,7 @@ public sealed partial class Plugin : BasePlugin
 
     public override bool Unload()
     {
+        UnregisterPetMotion();
         if (driver) Obj.Destroy(driver);
         Clear();
         entries.Clear();
@@ -135,5 +139,7 @@ public sealed partial class Plugin : BasePlugin
 
 public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
 {
+    void FixedUpdate() => Plugin.SamplePetFields();
     void Update() => Plugin.UpdateCombat();
+    void LateUpdate() => Plugin.AnimatePets();
 }

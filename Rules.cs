@@ -13,6 +13,25 @@ internal sealed class Life
     public (float Hp, float Max, bool PetDown) PetDisplay =>
         (Downed?.Hp ?? Hp, Downed?.Max ?? Max, Out && !Eliminated);
     private double elapsed;
+    private float heat, fireTimer;
+    public bool Stunned { get; private set; }
+
+    // PlayerManager.FixedUpdate accumulates heat in fire, then burns off the
+    // stored exposure after leaving. The hit cooldown also applies to ticks.
+    public void Exposure(int flames, bool stunned, float dt, int players, double now, int downedPercent)
+    {
+        Stunned = stunned;
+        if (flames == 0 && heat <= 0)
+        {
+            fireTimer = Math.Min(.7f, fireTimer + dt);
+            return;
+        }
+        heat = Math.Clamp(heat + (flames > 0 ? dt : -dt), 0, 2.5f);
+        fireTimer -= dt;
+        if (fireTimer >= 0) return;
+        fireTimer = .7f;
+        TakePetHit(flames >= 6 ? 20 : flames >= 3 ? 12 : 4, players, now, downedPercent);
+    }
     private double nextRecovery, nextHit;
 
     public Life(float max) => Hp = Max = Math.Max(1, max);
@@ -93,9 +112,12 @@ internal static class Rules
 {
     public const int TurnedDamage = 10;
     public const float PetChaseSpeed = 7f;
+    public const int DefaultPetDamage = 50;
     public static float PlayerDamage(float damage, int players) => players == 1 ? damage * .6f : damage;
     public static float BlastDamage(float distance, float radius, float close, float far) =>
         distance >= radius ? 0 : distance < radius * .5f ? close : far;
+    public static float RemoteBlast(float distance, float radius) =>
+        distance >= radius ? 0 : distance < radius - 3.5f ? 100 : 40;
     public static int FriendlyDamage(int weapon) => weapon == 2 ? 10 : 30;
 
     // Shrieking Doll Lv.1 adds 90 HP for each player, including the first.

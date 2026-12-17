@@ -28,6 +28,7 @@ public sealed partial class Plugin
         bites.Add(id, new(pet, victim));
         pet.Invoke(nameof(Pet.EatCurrentFlesh), melee.attackDamageDelay);
         pet.Invoke(nameof(Pet.FinishEatingFlesh), melee.attackDuration);
+        StartSwing(id, pet, victim, melee);
     }
 
     static bool BiteImpact(Pet __instance)
@@ -38,7 +39,7 @@ public sealed partial class Plugin
         var target = swing.Victim;
         swing.Victim = null;
         if (Host && pet.HasStateAuthority && pets.TryGetValue(id, out var hp) && !hp.Out &&
-            target && !target.die && target.health > 0 && target.gameObject.activeInHierarchy && bite.Value > 0)
+            target && !target.die && target.health > 0 && target.gameObject.activeInHierarchy && StillThreat(target) && bite.Value > 0)
         {
             uint victim = IdOf(target);
             float before = target.health;

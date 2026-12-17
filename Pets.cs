@@ -45,6 +45,38 @@ public sealed partial class Plugin
                 enemies.Add(new(e, e.GetComponentInChildren<Hittable>(), Kind.Monster));
     }
 
+    static bool StillThreat(Hittable victim) =>
+        enemies.Any(e => e.Hit == victim && Eligible(e.Body, e.Hit));
+
+    static bool Eligible(Component body, Hittable hit)
+    {
+        if (!body || !body.gameObject.activeInHierarchy || !hit || !hit.isActiveAndEnabled ||
+            hit.die || hit.health <= 0 || hit.invincibleToHits) return false;
+        if (body is Enemy e && (!Live(e) || !e.isActiveAndEnabled || e.leaving)) return false;
+        if (body is ChaseNearestPlayer c && (!Live(c) || !c.isActiveAndEnabled || c.ended || !c.chasing)) return false;
+        if (body is CustomerKillingEntity r)
+        {
+            if (!Live(r) || !r.isActiveAndEnabled || r.runningToExit || r.startedFadingAway) return false;
+            if (turned.ContainsKey(IdOf(r))) return true;
+        }
+        if (store.forestRakes != null)
+            foreach (var holder in store.forestRakes)
+                if (holder && hit.transform.IsChildOf(holder.transform)) return false;
+        if (body is not CustomerKillingEntity rake) return true;
+        // Spawn transforms face out of the play area. Wait until the rake is
+        // one melee reach inside the nearest spawn plane.
+        Transform nearest = null;
+        float distance = float.PositiveInfinity;
+        if (store.forestRakeSpawnPoints != null)
+            foreach (var point in store.forestRakeSpawnPoints)
+            {
+                if (!point) continue;
+                float d = (rake.transform.position - point.position).sqrMagnitude;
+                if (d < distance) { nearest = point; distance = d; }
+            }
+        return nearest && Vector3.Dot(nearest.position - rake.transform.position, nearest.forward) >= rake.reachedDistance;
+    }
+
     static bool IsPetTarget(CustomerKillingEntity r, Transform target) =>
         target && petAttacks.TryGetValue(IdOf(r), out uint id) && animals.TryGetValue(id, out var pet)
         && Live(pet) && pet.transform == target;
@@ -134,14 +166,16 @@ public sealed partial class Plugin
             PlayerManager owner = Owner(id, pet);
             foreach (var enemy in enemies)
             {
-                if (!enemy.Body || !enemy.Body.gameObject.activeInHierarchy ||
-                    (enemy.Hit && (enemy.Hit.die || enemy.Hit.health <= 0))) continue;
-                if (!enemy.Hit || enemy.Hit.invincibleToHits || !Rules.CanAttack(Kind.Pet, enemy.Kind)) continue;
+                if (!Rules.CanAttack(Kind.Pet, enemy.Kind) || !Eligible(enemy.Body, enemy.Hit)) continue;
                 var rank = RankTarget(pet, owner, enemy.Body.transform);
                 if (rank.CompareTo(best) < 0) { best = rank; closest = enemy; }
             }
             life.Recover(now);
-            if (bites.ContainsKey(id)) continue;
+            if (bites.TryGetValue(id, out var swing))
+            {
+                if (!swing.Victim || StillThreat(swing.Victim)) continue;
+                CancelBite(id);
+            }
             if (closest == null || bite.Value == 0 || pet.currentlyEatingFlesh)
             {
                 Restore(id);
@@ -211,11 +245,14 @@ public sealed partial class Plugin
     }
     static void RemovePet(uint id)
     {
+        RestoreFieldSpeed(id);
         Restore(id);
         CancelBite(id); pets.Remove(id); healProgress.Remove(id); lastAid.Remove(id);
     }
     static void ReleasePets()
     {
+        RestoreFieldSpeeds();
+        ClearPetMotion();
         RestoreBodies();
         foreach (var id in bites.Keys.ToArray()) CancelBite(id);
         foreach (var id in chasing.Keys.ToArray()) Restore(id);
@@ -249,12 +286,24 @@ public sealed partial class Plugin
     static void Blast(Explosion __instance)
     {
         if (!Host || !Live(__instance) || !__instance.HasStateAuthority) return;
+        DamageInRadius(__instance.transform.position, __instance.explosionRadius, __instance);
+    }
+
+    static void RemoteBlast(RemoteTrap __instance, float __0)
+    {
+        if (!Host || !Live(__instance) || !__instance.HasStateAuthority) return;
+        DamageInRadius(__instance.transform.position, __0, null);
+    }
+
+    static void DamageInRadius(Vector3 center, float radius, Explosion blast)
+    {
         foreach (var pair in animals)
         {
-            if (!Live(pair.Value) || !pets.TryGetValue(pair.Key, out var hp)) continue;
-            float d = Vector3.Distance(__instance.transform.position, pair.Value.transform.position);
-            hp.TakePetHit(Rules.BlastDamage(d, __instance.explosionRadius, __instance.playerCloseDamage,
-                __instance.playerFarDamage), PartySize, Time.time, scale.Value);
+            if (!Live(pair.Value) || !pair.Value.HasStateAuthority || !pets.TryGetValue(pair.Key, out var hp)) continue;
+            float d = Vector3.Distance(center, pair.Value.transform.position);
+            float damage = blast ? Rules.BlastDamage(d, radius, blast.playerCloseDamage, blast.playerFarDamage)
+                : Rules.RemoteBlast(d, radius);
+            hp.TakePetHit(damage, PartySize, Time.time, scale.Value);
         }
     }
 }

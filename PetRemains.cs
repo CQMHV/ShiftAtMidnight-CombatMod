@@ -16,10 +16,16 @@ public sealed partial class Plugin
         readonly List<Collider> colliders = new();
         readonly List<Canvas> labels = new();
 
-        public void Hide()
+        public float VanishAt;
+        public void HideModels()
         {
             foreach (var part in Pet.GetComponentsInChildren<Renderer>(true))
                 if (part && part.enabled) { models.Add(part); part.enabled = false; }
+            VanishAt = 0;
+        }
+
+        public void Hide()
+        {
             foreach (var part in Pet.GetComponentsInChildren<Collider>(true))
                 if (part && part.enabled) { colliders.Add(part); part.enabled = false; }
             foreach (var part in Pet.GetComponentsInChildren<Canvas>(true))
@@ -51,7 +57,12 @@ public sealed partial class Plugin
         foreach (var id in hiddenPets.Keys)
         {
             if (animals.TryGetValue(id, out var pet) && hiddenPets[id].Pet == pet &&
-                display.TryGetValue(id, out var hp) && hp.Hp <= 0 && !hp.PetDown) continue;
+                display.TryGetValue(id, out var hp) && hp.Hp <= 0 && !hp.PetDown)
+            {
+                var body = hiddenPets[id];
+                if (body.VanishAt > 0 && Time.time >= body.VanishAt) body.HideModels();
+                continue;
+            }
             hiddenPets[id].Restore();
             hiddenPets.Remove(id);
         }
@@ -70,10 +81,11 @@ public sealed partial class Plugin
             var body = new HiddenPet(pet);
             hiddenPets.Add(id, body);
             body.Hide();
-            if (!eliminatedPets.Add(id)) continue;
+            if (!eliminatedPets.Add(id)) { body.HideModels(); continue; }
             bool authority = Host && pet.HasStateAuthority;
             // A late joiner must hide the body without replaying a past death.
-            if (!seenAlive.Remove(id) && !authority) continue;
+            if (!seenAlive.Remove(id) && !authority) { body.HideModels(); continue; }
+            body.VanishAt = Time.time + PetTiming.Vanish;
             var events = EventManager.Instance;
             var rat = events && events.rat ? events.rat.GetComponent<Hittable>() : null;
             if (authority) DropFlesh(pet, rat);

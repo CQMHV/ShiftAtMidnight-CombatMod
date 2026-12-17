@@ -11,6 +11,8 @@ public static class RemainsCheck
     class Renderer:Part {}
     class Collider:Part {}
     class Canvas:Part {}
+    static class Time { public static float time=1; }
+    static class PetTiming { public const float Vanish=.3f; }
     class Pet:Ref {
         internal bool HasStateAuthority=true;
         internal (int position,int rotation) transform=(41,12);
@@ -92,6 +94,9 @@ public static class RemainsCheck
         display[7]=(0,true);UpdateBodies();
         if(!pet.mesh.enabled || FusionNetworkManager.Instance.count!=0)throw new Exception("rescuable pet disappeared");
         display[7]=(0,false);
+        UpdateBodies();
+        if(!pet.mesh.enabled || pet.collider.enabled || pet.label.enabled)throw new Exception("death transition");
+        Time.time+=.31f;
         for(int i=0;i<50;i++)UpdateBodies();
         if(pet.mesh.enabled || pet.collider.enabled || pet.label.enabled || FusionNetworkManager.Instance.count!=1)throw new Exception("host elimination");
         if(UnityEngine.Object.effects!=1 || FusionNetworkManager.Instance.last.body.linearVelocity!=-3)throw new Exception("rat burst");

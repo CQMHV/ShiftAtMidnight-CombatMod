@@ -14,7 +14,7 @@ namespace Midnight.Combat;
 
 public sealed partial class Plugin
 {
-    const int Magic = 0x434D4231, Status = 2, Strike = 3, Confirmed = 4, State = 5;
+    const int Magic = 0x434D4231, Status = 2, Strike = 3, Confirmed = 4, State = 5, PetStrike = 6;
     static NetworkEvents events;
     static bool enabledTransfer;
     static int serial, received;
@@ -106,6 +106,11 @@ public sealed partial class Plugin
             b[i + 4] = turned.ContainsKey(id) ? (byte)1 : (byte)0;
             i += 5;
         }
+        Broadcast(b);
+    }
+
+    static void Broadcast(byte[] b)
+    {
         var clients = runner.ActivePlayers.GetEnumerator();
         var it = clients.Cast<Il2CppSystem.Collections.IEnumerator>();
         while (it.MoveNext())
@@ -184,6 +189,8 @@ public sealed partial class Plugin
                     Trace($"strike player={IdOf(p)} seq={seq} target={BitConverter.ToUInt32(b, 20)} result={result}");
                 }
             }
+            else if (!Host && kind == PetStrike && b.Length == 40)
+                ReceiveSwing(b, seq);
             else if (!Host && kind == Confirmed && b.Length == 32 && Live(local) &&
                 BitConverter.ToUInt32(b, 20) == IdOf(local))
             {

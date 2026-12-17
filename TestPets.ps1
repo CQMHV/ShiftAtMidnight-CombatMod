@@ -1,4 +1,6 @@
 $ErrorActionPreference = 'Stop'
+$patrol = Get-Content "$PSScriptRoot/Patrol.cs" -Raw
+$patrol = $patrol.Substring($patrol.IndexOf('static readonly System.Random'), $patrol.LastIndexOf('}') - $patrol.IndexOf('static readonly System.Random'))
 $src = Get-Content "$PSScriptRoot/Pets.cs" -Raw
 $vision = Get-Content "$PSScriptRoot/Sight.cs" -Raw
 $vision = $vision.Substring($vision.IndexOf('const float DetectionThreshold'), $vision.LastIndexOf('}') - $vision.IndexOf('const float DetectionThreshold'))
@@ -16,12 +18,14 @@ $bite = Get-Content "$PSScriptRoot/Bite.cs" -Raw
 $bite = $bite.Substring($bite.IndexOf('sealed class Bite'),$bite.IndexOf('static float Horizontal')-$bite.IndexOf('sealed class Bite')) + $bite.Substring($bite.IndexOf('static void StartBite'),$bite.LastIndexOf('}')-$bite.IndexOf('static void StartBite'))
 $fed = $src.Substring($src.IndexOf('static bool Fed('),$src.IndexOf('static void ShareTreatment(')-$src.IndexOf('static bool Fed('))
 $source = (Get-Content "$PSScriptRoot/Rules.cs" -Raw).Replace('using System;', 'using System; using System.Collections.Generic; using System.Linq;')
-Add-Type -TypeDefinition ($source + @'
+$motion = Get-Content "$PSScriptRoot/PetMotion.cs" -Raw
+$timing = $motion.Substring($motion.IndexOf("internal static class PetTiming"), $motion.IndexOf("public sealed partial class Plugin") - $motion.IndexOf("internal static class PetTiming"))
+Add-Type -TypeDefinition ($source + $timing + @'
 
 public static class PartyCheck
 {
     class Ref { public static implicit operator bool(Ref x) => x != null; }
-    class Transform : Ref { internal int position = 1; }
+    class Transform : Ref { internal int position = 1; internal Transform gameObject=>this; internal bool activeInHierarchy=true; }
     class Path : Ref { internal bool isStopped=false; internal float maxSpeed=4; internal int destination=0; }
     class Seeker : Ref { internal Transform target = new(); }
     class Animation : Ref { internal bool isActiveAndEnabled=true; }
@@ -62,6 +66,8 @@ public static class PartyCheck
     static Dictionary<uint,Chase> chasing = new();
     static Dictionary<uint,uint> petAttacks = new();
     static int PartySize=2;
+    static bool retreat;
+    static bool StillThreat(Hittable target)=>!retreat;
     static bool clear=true;
     static Dictionary<uint,CustomerKillingEntity> turned=new();
     static Pet hidden;
@@ -79,15 +85,20 @@ public static class PartyCheck
     static uint IdOf(Hittable h)=>h.id;
     static uint IdOf(Pet pet)=>3;
     static Dictionary<uint,Bite> bites=new();
-    class Settings { internal int Value=15; }
+    static void StartSwing(uint id, Pet pet, Hittable victim, CustomerKillingEntity melee) { }
+    class Settings { internal int Value=Rules.DefaultPetDamage; }
     static Settings bite=new();
+    class Store : Ref { public Transform[] aimlessPatrolPoints={new(){position=10}, new(){position=16}}; }
+    static Store store=new();
+    static float Horizontal(Transform a,Transform b)=>Math.Abs(a.position-b.position);
+    static class Mathf { public static float Max(float a,float b)=>Math.Max(a,b); }
     class CustomerKillingEntity : Pet
     {
         internal bool runningToExit=false, targetingPlayer=false, attacking=false, hasReachedNearestNPC=false;
         internal Transform target=null, targetPlayer=null, currentAttackTarget=null;
         internal float playerAttackDistance=2,attackDamageDelay=.37f,attackDuration=.8f;
         internal string attackAnim="attack";
-        internal float reachedDistance=1.7f;
+        internal float reachedDistance=1.7f, moveSpeed=4;
         internal int damageToPlayer=10;
         internal void ClearTarget(){target=null;targetingPlayer=false;targetPlayer=null;}
         internal void SetTarget(Transform t,bool p,object o){if(Target(this,t,p)){target=t;targetingPlayer=p;targetPlayer=p?t:null;}}
@@ -97,7 +108,7 @@ public static class PartyCheck
     static uint IdOf(CustomerKillingEntity r)=>123;
     static bool AllowNpc(CustomerKillingEntity r)=>!Host || !turned.ContainsKey(IdOf(r));
     static void Trace(string message){}
-'@ + $chase + $move + $owner + $treat + $impact + $vision + $gate + $bite + $fed + @'
+'@ + $chase + $move + $owner + $treat + $impact + $patrol + $vision + $gate + $bite + $fed + @'
     public static void Run()
     {
         var a = players[1] = new PlayerManager();
@@ -160,13 +171,19 @@ public static class PartyCheck
         var victim=new Hittable();
         StartBite(3,dog,victim,rake);
         StartBite(3,dog,victim,rake);
+        if(PetTiming.Swing(.16f,.37f,.8f)>=0 || PetTiming.Swing(.37f,.37f,.8f)!=1 ||
+           PetTiming.Swing(.8f,.37f,.8f)!=0 || PetTiming.Swing(.5f,.37f,.8f)<=0 ||
+           PetTiming.Ease(-1)!=0 || PetTiming.Ease(2)!=1) throw new Exception("pose timing");
         if(dog.swings!=1 || victim.health!=100 || dog.calls["EatCurrentFlesh"]!=rake.attackDamageDelay ||
             dog.calls["FinishEatingFlesh"]!=rake.attackDuration) throw new Exception("melee timing");
         dog.calls.Remove("EatCurrentFlesh");
-        if(BiteImpact(dog) || BiteImpact(dog) || victim.health!=85) throw new Exception("single native Hit");
+        if(BiteImpact(dog) || BiteImpact(dog) || victim.health!=50) throw new Exception("single native Hit");
         dog.calls.Clear();
         if(Fed(dog) || first.Hp!=90) throw new Exception("attack must not heal");
         StartBite(3,dog,victim,rake);
+        retreat=true;
+        if(BiteImpact(dog) || victim.health!=50)throw new Exception("retreat during windup");
+        retreat=false;
         CancelBite(3);
         if(dog.calls.Count!=0 || !BiteImpact(dog)) throw new Exception("cancel bite");
         dog.currentlyEatingFlesh=true;
@@ -248,9 +265,69 @@ public static class PartyCheck
         first.Damage(1000); Scan(); first.Rescue(Time.time); hidden=b; Scan();
         if(hunter.target) throw new Exception("downed while distracted");
         b.downed=false; b.transform.position=20; Scan();
-        if(hunter.targetingPlayer) throw new Exception("outside range");
+        var patrol=senses[123].Patrol;
+        if(hunter.targetingPlayer || !patrol || hunter.seeker.target!=patrol || hunter.pathfinder.destination!=patrol.position)
+            throw new Exception("idle patrol");
+        hunter.transform.position=patrol.position;
+        Scan();
+        if(senses[123].Patrol==patrol) throw new Exception("switch patrol point");
+        hidden=null; b.transform.position=hunter.transform.position;
+        for(int i=0;i<8;i++) Scan();
+        if(!hunter.targetingPlayer || senses[123].Patrol) throw new Exception("stop patrol on detection");
     }
 }
 '@)
 [Midnight.Combat.PartyCheck]::Run()
+$eligible=$src.Substring($src.IndexOf('static bool Eligible('),$src.IndexOf('static bool IsPetTarget(')-$src.IndexOf('static bool Eligible('))
+Add-Type -TypeDefinition (@'
+using System;
+using System.Collections.Generic;
+public class ThreatTest {
+    class Ref { public static implicit operator bool(Ref r)=>r!=null; }
+    record struct Vector3(float x) {
+        public static Vector3 operator -(Vector3 a,Vector3 b)=>new(a.x-b.x);
+        public float sqrMagnitude=>x*x;
+        public static float Dot(Vector3 a,Vector3 b)=>a.x*b.x;
+    }
+    class Transform:Ref {
+        public Vector3 position=new(0),forward=new(1);
+        public bool IsChildOf(Transform p)=>this==p;
+    }
+    class Component:Ref {
+        public Component gameObject=>this;
+        public Transform transform=new();
+        public bool activeInHierarchy=true,isActiveAndEnabled=true;
+    }
+    class Hittable:Component { public bool die=false,invincibleToHits=false; public float health=100; }
+    class Enemy:Component { public bool leaving=true; }
+    class ChaseNearestPlayer:Component { public bool chasing=true,ended=true; }
+    class CustomerKillingEntity:Component {
+        public bool runningToExit=false,startedFadingAway=false;
+        public float reachedDistance=1.7f;
+    }
+    class Store {
+        public Component[] forestRakes={new()};
+        public Transform[] forestRakeSpawnPoints={new(){position=new(20)}};
+    }
+    static Store store=new();
+    static Dictionary<int,CustomerKillingEntity> turned=new();
+    static int IdOf(Component c)=>1;
+    static bool Live(Component c)=>c;
+    public static void Run(){
+        var hit=new Hittable();
+        var r=new CustomerKillingEntity();
+        r.transform.position=new(22);
+        if(Eligible(r,hit)||Eligible(new Enemy(),hit)||Eligible(new ChaseNearestPlayer(),hit))
+            throw new Exception("retreat or forest");
+        r.transform.position=new(17);
+        if(!Eligible(r,hit)) throw new Exception("active");
+        r.runningToExit=true;
+        if(Eligible(r,hit)) throw new Exception("exit");
+        r.runningToExit=false;
+        turned.Add(1,r);
+        r.transform.position=new(22);
+        if(!Eligible(r,hit))throw new Exception("converted");
+    }
+'@ + $eligible+'}')
+[ThreatTest]::Run()
 Write-Output 'Player pursuit, windup, invalid targets, native reach, locked impact, bite timing, meal isolation, movement, healing, owner radii and priority checks passed.'

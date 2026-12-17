@@ -9,7 +9,7 @@ $version = ([xml](Get-Content CombatMod.csproj -Raw)).Project.PropertyGroup.Vers
 dotnet build CombatMod.csproj -c Release "-p:BepRoot=$root"
 if ($LASTEXITCODE) { throw 'Build failed' }
 ./Test.ps1 -BepRoot $root
-foreach ($test in 'TestSpawn','TestPets','TestFeedback','TestHud','TestRemains') {
+foreach ($test in 'TestSpawn','TestPets','TestHazards','TestFeedback','TestHud','TestRemains') {
     pwsh -NoProfile -File "./$test.ps1"
     if ($LASTEXITCODE) { throw "$test failed" }
 }
