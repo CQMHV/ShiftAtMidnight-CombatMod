@@ -16,15 +16,36 @@ public sealed partial class Plugin
 {
     static GameObject hud;
     static Font font;
-    static readonly List<(Text Label, RectTransform Bar)> rows = new();
+    static readonly List<(Text Label, RectTransform Bar, RectTransform Panel)> rows = new();
+    static uint personalPet;
+    static Vector2 playerPosition;
+    static readonly List<Graphic> hiddenHealth = new();
+
+    static void RestoreHealth()
+    {
+        foreach (var graphic in hiddenHealth)
+            if (graphic) graphic.enabled = true;
+        hiddenHealth.Clear();
+    }
+
+    static void HideHealth(Graphic graphic)
+    {
+        if (!graphic || !graphic.enabled) return;
+        if (!hiddenHealth.Contains(graphic)) hiddenHealth.Add(graphic);
+        graphic.enabled = false;
+    }
     static uint aidTarget;
     static float nextHud;
 
     static void ResetHud()
     {
+        RestoreHealth();
         if (hud) Obj.Destroy(hud);
         if (font) Obj.Destroy(font);
         rows.Clear();
+        labels.Clear();
+        personalPet = 0;
+        playerPosition = default;
         aidTarget = 0;
         nextHud = 0;
     }
@@ -39,7 +60,51 @@ public sealed partial class Plugin
         return rect;
     }
 
-    static void Row(int index, string caption, float ratio, bool pet)
+    static void IdentifyPersonalPet()
+    {
+        if (!Live(local)) return;
+        uint assigned = 0;
+        foreach (var pair in animals)
+        {
+            if (pair.Value.Object.InputAuthority != runner.LocalPlayer) continue;
+            if (assigned != 0) { personalPet = 0; return; }
+            assigned = pair.Key;
+        }
+        if (assigned == 0)
+        {
+            uint named = OwnPet();
+            if (animals.TryGetValue(named, out var pet) && !pet.Object.InputAuthority.IsRealPlayer)
+                assigned = named;
+        }
+        if (assigned != 0 || animals.ContainsKey(personalPet) || !display.ContainsKey(personalPet))
+            personalPet = assigned;
+    }
+
+    static Vector2 HealthPosition(bool pet)
+    {
+        // Project the stock bar into our overlay so changes to UI scale and
+        // aspect ratio do not detach the pet from the player's health.
+        if (Live(local) && local.healthBar)
+        {
+            var bar = local.healthBar.rectTransform;
+            var canvas = bar.GetComponentInParent<Canvas>(true);
+            var camera = !canvas || canvas.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay
+                ? null : canvas.rootCanvas.worldCamera;
+            var center = bar.TransformPoint(new Vector3(bar.rect.center.x, bar.rect.center.y, 0));
+            var screen = RectTransformUtility.WorldToScreenPoint(camera, center);
+            var area = hud.GetComponent<RectTransform>().rect;
+            float scale = hud.GetComponent<Canvas>().scaleFactor;
+            playerPosition = new Vector2(Mathf.Clamp(screen.x / scale - 153, 4, area.width - 310),
+                HealthTop(screen.y / scale, area.height));
+        }
+        return pet ? playerPosition + new Vector2(0, PetOffset) : playerPosition;
+    }
+
+    const float PetOffset = 42;
+    static float HealthTop(float centerY, float height) =>
+        Math.Clamp(centerY - height + 19, 42 - height, -4 - PetOffset);
+
+    static void Row(int index, string caption, float ratio, bool pet, int slot)
     {
         if (!hud)
         {
@@ -47,7 +112,7 @@ public sealed partial class Plugin
             hud = new GameObject("CombatMod.HUD", Il2CppType.Of<RectTransform>());
             var canvas = hud.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 120;
+            canvas.sortingOrder = 30000;
             var scaler = hud.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
@@ -57,7 +122,7 @@ public sealed partial class Plugin
         }
         if (index == rows.Count)
         {
-            var panel = Rect(hud.transform, 18, -175 - 42 * index, 306, 38);
+            var panel = Rect(hud.transform, 0, 0, 306, 38);
             var bg = panel.gameObject.AddComponent<Image>();
             bg.color = new Color(.04f, .08f, .09f, .85f);
             bg.raycastTarget = false;
@@ -72,54 +137,81 @@ public sealed partial class Plugin
             label.resizeTextMinSize = 10;
             label.resizeTextMaxSize = 16;
             label.raycastTarget = false;
-            rows.Add((label, line));
+            rows.Add((label, line, panel));
         }
         var row = rows[index];
-        row.Label.transform.parent.gameObject.SetActive(true);
+        var position = slot < 0 ? HealthPosition(pet) : new Vector2(18, -175 - 42 * slot);
+        if (slot >= 0 && index > slot && playerPosition.x < 328)
+        {
+            // Leave space if the stock health HUD extends into the sidebar.
+            if (slot > 0) position.y = rows[index - 1].Panel.anchoredPosition.y - 42;
+            if (position.y < playerPosition.y + 84 && position.y > playerPosition.y - 42)
+                position.y = playerPosition.y - 42;
+        }
+        row.Panel.anchoredPosition = position;
+        if (slot < 0 && !pet && Live(local))
+        {
+            HideHealth(local.healthBar);
+            HideHealth(local.healthBarIndicator);
+            HideHealth(local.healthText);
+        }
+        row.Panel.gameObject.SetActive(true);
         row.Label.text = caption;
         row.Bar.sizeDelta = new Vector2(306 * Mathf.Clamp01(ratio), 4);
         row.Bar.GetComponent<Image>().color = pet ? new Color(.4f, .9f, .74f) : new Color(1, .4f, .27f);
     }
 
+    // Keep only identity between scans. Each displayed value comes from the
+    // current host snapshot, which also contains non-HUD monster health.
+    static readonly Dictionary<uint, (string Name, bool Pet)> labels = new();
+
     static void UpdateHud()
     {
-        if (Time.time < nextHud) return;
-        nextHud = Time.time + .08f;
+        if (Time.unscaledTime < nextHud) return;
+        nextHud = Time.unscaledTime + .08f;
         int count = 0;
         uint previous = aidTarget;
-        aidTarget = 0;
-        if (Live(local) && !local.paused)
+        uint self = IdOf(local);
+        foreach (var id in labels.Keys)
+            if (!display.ContainsKey(id)) labels.Remove(id);
+        foreach (var x in players)
+            if (display.ContainsKey(x.Key) && Live(x.Value)) labels[x.Key] = (x.Value.playerName, false);
+        foreach (var x in animals)
+            if (display.ContainsKey(x.Key) && Live(x.Value)) labels[x.Key] = (x.Value.petName, true);
+
+        uint nearby = 0;
+        if (Live(local) && !local.paused && !local.downed && !local.dead)
         {
-            foreach (var x in players)
-            {
-                if (!Live(x.Value) || !x.Value.downed || !display.TryGetValue(x.Key, out var life)) continue;
-                string info = life.Hp <= 0 ? L("out") : L("down") + "  " + Mathf.CeilToInt(life.Hp) + " / " + Mathf.CeilToInt(life.Max);
-                Row(count++, x.Value.playerName + "    " + info, life.Hp / life.Max, false);
-            }
             float nearest = 2.5f;
             foreach (var x in animals)
             {
-                if (!Live(x.Value) || !display.TryGetValue(x.Key, out var life)) continue;
+                if (!display.TryGetValue(x.Key, out var life) || !life.PetDown || !Live(x.Value)) continue;
                 float d = Vector3.Distance(x.Value.transform.position, local.transform.position);
-                if (d > 8 && !life.PetDown && life.Hp > 0) continue;
-                string info = Mathf.CeilToInt(life.Hp) + " / " + Mathf.CeilToInt(life.Max);
-                if (life.PetDown)
-                {
-                    string health = life.Hp > 0 ? "  " + info : "";
-                    info = L("down") + health;
-                    if (d < nearest && CanHelp(local, x.Value))
-                    {
-                        info = L("help") + health;
-                        if (!Cursor.visible && Keyboard.current != null && Keyboard.current.eKey.isPressed)
-                        { nearest = d; aidTarget = x.Key; }
-                    }
-                }
-                else if (life.Hp <= 0) info = L("out");
-                Row(count++, x.Value.petName + "    " + info, life.Hp / life.Max, true);
+                if (d >= nearest || !CanHelp(local, x.Value)) continue;
+                nearest = d;
+                nearby = x.Key;
             }
         }
+        aidTarget = nearby != 0 && !Cursor.visible && Keyboard.current != null && Keyboard.current.eKey.isPressed ? nearby : 0;
+
+        if (!labels.ContainsKey(self)) RestoreHealth();
+        int left = 0;
+        foreach (var id in labels.Keys.OrderBy(id => id == self ? 0 : id == personalPet ? 1 : labels[id].Pet ? 3 : 2).ThenBy(id => id))
+        {
+            var label = labels[id];
+            bool mine = label.Pet && id == personalPet;
+            if (label.Pet && !mine && (!Live(local) || !animals.TryGetValue(id, out var pet) ||
+                !Live(pet) || Vector3.Distance(local.transform.position, pet.transform.position) > 8f)) continue;
+            var life = display[id];
+            string info = Mathf.CeilToInt(life.Hp) + " / " + Mathf.CeilToInt(life.Max);
+            if (life.Hp <= 0 && !life.PetDown) info = L("out");
+            else if (!label.Pet || life.PetDown)
+                info = L(id == nearby ? "help" : "down") + (life.Hp > 0 ? "  " + info : "");
+            int slot = id == self || mine ? -1 : left++;
+            Row(count++, label.Name + "    " + info, life.Hp / life.Max, label.Pet, slot);
+        }
         if (hud)
-            for (int i = count; i < rows.Count; i++) rows[i].Label.transform.parent.gameObject.SetActive(false);
+            for (int i = count; i < rows.Count; i++) rows[i].Panel.gameObject.SetActive(false);
         if (previous != aidTarget) nextMessage = 0;
     }
 }

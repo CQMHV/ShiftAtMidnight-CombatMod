@@ -148,6 +148,7 @@ public sealed partial class Plugin
                 else pets[id] = new Life(max);
             }
         }
+        IdentifyPersonalPet();
         if (!Host) return;
         foreach (var id in downed.Keys.Where(i => !players.ContainsKey(i)).ToArray()) RemoveDown(id);
         foreach (var id in pets.Keys.Where(i => !animals.ContainsKey(i) || petCombat.Value == 0).ToArray()) RemovePet(id);
@@ -166,6 +167,8 @@ public sealed partial class Plugin
         var revive = players.Where(x => Out(x.Key)).Select(x => x.Value).ToArray();
         foreach (var id in locked.Keys.ToArray()) Unlock(id);
         display.Clear(); downed.Clear(); since.Clear(); replaced.Clear();
+        personalPet = 0;
+        labels.Clear();
         ReleasePets(); pets.Clear();
         if (Host)
         {
