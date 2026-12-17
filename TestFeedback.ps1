@@ -5,22 +5,37 @@ $damage=Get-Content "$PSScriptRoot/Match.cs" -Raw
 $damage=$damage.Substring($damage.IndexOf('static bool DamagePlayer('),$damage.LastIndexOf('}')-$damage.IndexOf('static bool DamagePlayer('))
 $weapon=Get-Content "$PSScriptRoot/Weapons.cs" -Raw
 $aim=$weapon.Substring($weapon.IndexOf('[ThreadStatic]'),$weapon.IndexOf('static void Fire(')-$weapon.IndexOf('[ThreadStatic]'))
-$validate=$weapon.Substring($weapon.IndexOf('static void ValidateHit('),$weapon.LastIndexOf('}')-$weapon.IndexOf('static void ValidateHit('))
+$validate=$weapon.Substring($weapon.IndexOf('const int StrikeBytes'),$weapon.LastIndexOf('}')-$weapon.IndexOf('const int StrikeBytes'))
 $rules=(Get-Content "$PSScriptRoot/Rules.cs" -Raw).Replace('using System;', 'using System; using System.Collections.Generic;')
 Add-Type -TypeDefinition ($rules + @'
 public static class FeedbackChecks
 {
     class Ref { public static implicit operator bool(Ref x)=>x!=null; }
     class GameObject:Ref { internal int layer=1, count; internal void SetActive(bool on){if(on)count++;} }
-    class Collider:Ref { internal GameObject gameObject=new(); internal bool isTrigger=false; }
-    struct Vector3 { internal float sqrMagnitude=>1; internal static float Dot(Vector3 a,Vector3 b)=>1; }
+    class Collider:Ref { internal GameObject gameObject=new(); internal bool isTrigger=false; internal Point transform=new(); }
+    struct Vector3(float X,float Y,float Z) {
+        internal float x=X,y=Y,z=Z;
+        internal float sqrMagnitude=>x*x+y*y+z*z;
+        internal float magnitude=>MathF.Sqrt(sqrMagnitude);
+        internal static Vector3 up=>new(0,1,0);
+        internal Vector3 normalized=>magnitude>0?new(x/magnitude,y/magnitude,z/magnitude):default;
+        public static Vector3 operator +(Vector3 a,Vector3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);
+        public static Vector3 operator -(Vector3 a,Vector3 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);
+        internal static float Dot(Vector3 a,Vector3 b)=>1;
+    }
     static class Quaternion { internal static int LookRotation(Vector3 v)=>1; }
     static class Obj { internal static GameObject last; internal static void Instantiate(GameObject g,Vector3 p,int q)=>last=g; }
     static class scale { internal static int Value=100; }
     static class Time { internal static float unscaledTime=1; internal static float time=>unscaledTime; }
-    static class Physics { internal static bool queriesHitTriggers=false; }
-    class RaycastHit { internal Collider collider=new(); internal Vector3 point=default,normal=default; }
-    class Point:Ref { internal Vector3 forward=default; }
+    enum QueryTriggerInteraction { Ignore }
+    static class Physics {
+        internal const int AllLayers=-1;
+        internal static bool queriesHitTriggers=false,wall=false;
+        internal static RaycastHit[] RaycastAll(Vector3 a,Vector3 b,float c,int d,QueryTriggerInteraction e)
+            =>wall?new RaycastHit[]{new()}:Array.Empty<RaycastHit>();
+    }
+    class RaycastHit { internal Collider collider=new(); internal Vector3 point=default,normal=Vector3.up; internal float distance=1; }
+    class Point:Ref { internal Vector3 forward=Vector3.up,position=default; internal bool IsChildOf(Point p)=>false; }
     class Mask { internal int value=0; }
     class InventoryManager:Ref {
         internal GameObject hitMarker=new(),hitParticle=new();
@@ -32,6 +47,7 @@ public static class FeedbackChecks
     class Peer { internal int PlayerId=7; internal bool IsRealPlayer=true; }
     class Net { internal Peer InputAuthority=new(); }
     class PlayerManager:Ref {
+        internal Point transform=new();
         internal Net Object=new(); internal bool downed=false,dead=false;
         internal uint id; internal InventoryManager inventoryMan=new();
     }
@@ -51,6 +67,14 @@ public static class FeedbackChecks
     static float BeforeDamage(PlayerManager p)=>0;
     static void Down(PlayerManager p){}
     static uint traceId=2;
+    static Dictionary<uint,PlayerManager> animals=new();
+    static bool blocked;
+    static uint TraceFrom(PlayerManager p,Vector3 origin,Vector3 dir,bool melee,out RaycastHit hit){
+        hit=new();
+        if(blocked)return 0;
+        hit.collider=null;
+        return dir.z>0 && Math.Abs(dir.x/dir.z*2-animals[4].transform.position.x)<.01f?4u:0u;
+    }
     static uint Trace(PlayerManager p,Vector3 d,bool melee,out RaycastHit h){h=new();return traceId;}
     static void Warn(Exception e)=>throw e;
     static class Mathf { internal static float Abs(float v)=>Math.Abs(v); }
@@ -64,16 +88,16 @@ public static class FeedbackChecks
         pets[2]=new Life(100);
         Aim(inv);
         RememberImpact(10,inv,2,new(),false);
-        ValidateHit(local,2,0,default,10);
+        ValidateHit(local,2,0,Vector3.up,10);
         Check(marker.count==1 && Obj.last==inv.hitParticle && pets[2].Hp==70,"gun");
         PlayImpact(10,2);
         RememberImpact(11,inv,2,new(),false);
-        ValidateHit(local,2,0,default,11);
+        ValidateHit(local,2,0,Vector3.up,11);
         Check(marker.count==1 && pets[2].Hp==70,"duplicate or rejected hit");
         Time.unscaledTime=2;
         AimMelee(inv,1);
         RememberImpact(12,inv,2,new(),false);
-        ValidateHit(local,2,1,default,12);
+        ValidateHit(local,2,1,Vector3.up,12);
         Check(marker.count==2 && Obj.last==inv.meleeHitParticles[1],"melee index");
         Obj.last=null; inv.shootable.value=2;
         RememberImpact(13,inv,2,new(),false);
@@ -97,24 +121,45 @@ public static class FeedbackChecks
         Time.unscaledTime=6; ExpireShots();
         Check(shots.Count==0,"expired shots");
         local=shooter; Aim(inv); RememberImpact(14,inv,3,new(),false);
-        ValidateHit(local,3,2,default,14);
+        ValidateHit(local,3,2,Vector3.up,14);
         Check(marker.count==6 && downed[3].Hp==30,"shotgun rescue collider");
         downed[3].Damage(30);
         Time.unscaledTime=7; RememberImpact(15,inv,3,new(),false);
-        ValidateHit(local,3,0,default,15);
+        ValidateHit(local,3,0,Vector3.up,15);
         Check(marker.count==6,"exhausted downed health");
         traceId=2;
         pets[2].TakePetHit(100,2,8,100);
         Time.unscaledTime=9; RememberImpact(16,inv,2,new(),false);
-        ValidateHit(local,2,0,default,16);
+        ValidateHit(local,2,0,Vector3.up,16);
         Check(pets[2].Out && pets[2].Downed.Hp==70 && marker.count==7,"downed pet gun damage and marker");
         Time.unscaledTime=10; RememberImpact(17,inv,2,new(),false);
-        ValidateHit(local,2,1,default,17);
+        ValidateHit(local,2,1,Vector3.up,17);
         Check(pets[2].Downed.Hp==40 && marker.count==8,"downed pet melee");
         pets[2].Downed.Tick(40,false,1);
         Time.unscaledTime=11; RememberImpact(18,inv,2,new(),false);
-        ValidateHit(local,2,0,default,18);
+        ValidateHit(local,2,0,Vector3.up,18);
         Check(pets[2].Eliminated && marker.count==8,"no feedback after pet bleed out");
+        local=new PlayerManager{id=5}; shooter.inventoryMan.playerShootPoint=null;
+        animals[4]=new PlayerManager{id=4}; pets[4]=new Life(100);
+        var b=new byte[StrikeBytes];
+        BitConverter.TryWriteBytes(b.AsSpan(20),4u);
+        WriteVector(b,28,new(0,1.5f,0)); WriteVector(b,40,new(0,1.5f,2));
+        WriteVector(b,52,default);
+        Time.unscaledTime=12; inv.shootable.value=0;
+        RememberImpact(19,inv,4,new(),false);
+        Check(RemoteStrike(shooter,b,19)=="accepted" && pets[4].Hp==70,"guest without host gun");
+        Check(BitConverter.ToInt32(reply,24)==19 && BitConverter.ToUInt32(reply,28)==4,"guest receipt");
+        PlayImpact(19,4); Check(marker.count==9,"guest marker");
+        Time.unscaledTime=13;
+        Check(RemoteStrike(shooter,b,19)=="duplicate","duplicate");
+        animals[4].transform.position=new(.7f,0,0);
+        blocked=true; Check(RemoteStrike(shooter,b,20)=="blocked or missed","wall"); blocked=false;
+        Physics.wall=true; Check(RemoteStrike(shooter,b,21)=="blocked origin","origin wall"); Physics.wall=false;
+        WriteVector(b,28,new(float.NaN,0,0)); Check(RemoteStrike(shooter,b,22)=="origin","invalid");
+        WriteVector(b,28,new(0,1.5f,0)); BitConverter.TryWriteBytes(b.AsSpan(24),1);
+        WriteVector(b,40,new(0,1.5f,4)); Check(RemoteStrike(shooter,b,23)=="range","melee range");
+        WriteVector(b,40,new(0,1.5f,2));
+        Check(RemoteStrike(shooter,b,24)=="accepted" && pets[4].Hp==40,"moving pet melee");
     }
 }
 '@)

@@ -60,14 +60,16 @@ public sealed partial class Plugin
             }
             else
             {
-                var b = Packet(Strike, 40);
+                var b = Packet(Strike, StrikeBytes);
                 RememberImpact(serial, __instance, id, hit, false);
                 BitConverter.TryWriteBytes(b.AsSpan(20), id);
                 BitConverter.TryWriteBytes(b.AsSpan(24), mode);
-                BitConverter.TryWriteBytes(b.AsSpan(28), point.forward.x);
-                BitConverter.TryWriteBytes(b.AsSpan(32), point.forward.y);
-                BitConverter.TryWriteBytes(b.AsSpan(36), point.forward.z);
+                WriteVector(b, 28, point.position);
+                WriteVector(b, 40, hit.point);
+                var pet = hit.collider.GetComponentInParent<Pet>();
+                WriteVector(b, 52, pet ? pet.transform.position : default);
                 Send(b);
+                Trace($"strike sent seq={serial} target={id} mode={mode}");
             }
         }
         catch (Exception e) { Warn(e); }
@@ -79,7 +81,12 @@ public sealed partial class Plugin
         impact = default;
         var inv = shooter.inventoryMan;
         if (!inv || !inv.playerShootPoint) return 0;
-        var origin = inv.playerShootPoint.position;
+        return TraceFrom(shooter, inv.playerShootPoint.position, direction, melee, out impact);
+    }
+
+    static uint TraceFrom(PlayerManager shooter, Vector3 origin, Vector3 direction, bool melee, out RaycastHit impact)
+    {
+        impact = default;
         float nearest = melee ? 3 : 60;
         uint target = 0;
         foreach (var hit in Physics.RaycastAll(origin, direction, nearest, Physics.AllLayers, QueryTriggerInteraction.Collide))
@@ -96,19 +103,74 @@ public sealed partial class Plugin
         return target;
     }
 
-    // Only the server computes damage, from a fresh ray and a bounded attack cadence.
+    // The guest's first-person gun transform is not authoritative on the host.
+    const int StrikeBytes = 64;
+    static readonly Dictionary<uint, int> lastStrike = new();
+
+    static void WriteVector(byte[] b, int offset, Vector3 v)
+    {
+        BitConverter.TryWriteBytes(b.AsSpan(offset), v.x);
+        BitConverter.TryWriteBytes(b.AsSpan(offset + 4), v.y);
+        BitConverter.TryWriteBytes(b.AsSpan(offset + 8), v.z);
+    }
+
+    static Vector3 ReadVector(byte[] b, int offset) => new(BitConverter.ToSingle(b, offset),
+        BitConverter.ToSingle(b, offset + 4), BitConverter.ToSingle(b, offset + 8));
+
+    static string RemoteStrike(PlayerManager p, byte[] b, int number)
+    {
+        uint shooter = IdOf(p), id = BitConverter.ToUInt32(b, 20);
+        int mode = BitConverter.ToInt32(b, 24);
+        if (number <= lastStrike.GetValueOrDefault(shooter)) return "duplicate";
+        lastStrike[shooter] = number;
+        if (p.downed || p.dead || mode < 0 || mode > 2 || id == 0 ||
+            Time.time < lastShot.GetValueOrDefault(shooter)) return "unavailable";
+        bool pet = pets.ContainsKey(id);
+        if (!pet && !downed.ContainsKey(id)) return "unknown target";
+        var origin = ReadVector(b, 28);
+        var end = ReadVector(b, 40);
+        var anchor = p.transform.position + Vector3.up;
+        var offset = origin - anchor;
+        if (!(offset.sqrMagnitude <= 1.5f * 1.5f)) return "origin";
+        var ray = end - origin;
+        float range = mode == 1 ? 3 : 60;
+        if (!(ray.sqrMagnitude > 0 && ray.sqrMagnitude <= range * range)) return "range";
+        foreach (var hit in Physics.RaycastAll(anchor, offset.normalized, offset.magnitude,
+            Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            if (hit.collider && !hit.collider.transform.IsChildOf(p.transform)) return "blocked origin";
+
+        uint first = TraceFrom(p, origin, ray.normalized, mode == 1, out var contact);
+        if (first != id)
+        {
+            // Allow up to 150 ms of pet movement at chase speed. Never bend a shot
+            // around cover or through another target. Recheck the corrected ray.
+            if (!pet || !animals.TryGetValue(id, out var animal) || !Live(animal) ||
+                (contact.collider && contact.distance < ray.magnitude)) return "blocked or missed";
+            var motion = animal.transform.position - ReadVector(b, 52);
+            if (!(motion.sqrMagnitude <= 1.05f * 1.05f)) return "pet displacement";
+            if (TraceFrom(p, origin, (ray + motion).normalized, mode == 1, out _) != id) return "miss";
+        }
+        return ApplyStrike(p, id, mode, number) ? "accepted" : "no damage";
+    }
+
     static void ValidateHit(PlayerManager p, uint id, int mode, Vector3 direction, int number)
     {
         if (p.downed || p.dead || !p.inventoryMan || !p.inventoryMan.playerShootPoint || mode < 0 || mode > 2 ||
             !float.IsFinite(direction.sqrMagnitude) || Mathf.Abs(direction.sqrMagnitude - 1) > .02f ||
             Vector3.Dot(p.inventoryMan.playerShootPoint.forward, direction) < .5f ||
             Time.time < lastShot.GetValueOrDefault(IdOf(p)) || id == 0 || id != Trace(p, direction, mode == 1, out _)) return;
+        ApplyStrike(p, id, mode, number);
+    }
+
+    static bool ApplyStrike(PlayerManager p, uint id, int mode, int number)
+    {
         bool pet = pets.TryGetValue(id, out var hp);
-        if (!pet && !downed.TryGetValue(id, out hp)) return;
+        if (!pet && !downed.TryGetValue(id, out hp)) return false;
         lastShot[IdOf(p)] = Time.time + (mode == 1 ? .4f : .1f);
         int damage = Rules.FriendlyDamage(mode);
         bool applied = pet ? hp.TakePetHit(damage, PartySize, Time.time, scale.Value)
             : hp.TakeHit(damage, PartySize, Time.time);
         if (applied) ConfirmImpact(p, number, id);
+        return applied;
     }
 }

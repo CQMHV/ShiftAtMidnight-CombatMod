@@ -52,7 +52,7 @@ public sealed partial class Plugin
         enabledTransfer = false;
         received = serial = 0;
         nextState = nextMessage = 0;
-        lastShot.Clear(); peers.Clear(); shots.Clear();
+        lastShot.Clear(); lastStrike.Clear(); peers.Clear(); shots.Clear();
     }
 
     static byte[] Packet(int kind, int size)
@@ -174,16 +174,22 @@ public sealed partial class Plugin
                 if (!p) return false;
                 if (kind == Status && b.Length == 28)
                 {
-                    peers.Add(sender.PlayerId);
+                    if (peers.Add(sender.PlayerId)) Trace($"peer joined player={IdOf(p)}");
                     Record(IdOf(p), BitConverter.ToUInt32(b, 20), BitConverter.ToUInt32(b, 24));
                 }
-                else if (kind == Strike && b.Length == 40 && peers.Contains(sender.PlayerId))
-                    ValidateHit(p, BitConverter.ToUInt32(b, 20), BitConverter.ToInt32(b, 24),
-                        new Vector3(BitConverter.ToSingle(b, 28), BitConverter.ToSingle(b, 32), BitConverter.ToSingle(b, 36)), seq);
+                else if (kind == Strike && b.Length == StrikeBytes)
+                {
+                    peers.Add(sender.PlayerId);
+                    string result = RemoteStrike(p, b, seq);
+                    Trace($"strike player={IdOf(p)} seq={seq} target={BitConverter.ToUInt32(b, 20)} result={result}");
+                }
             }
             else if (!Host && kind == Confirmed && b.Length == 32 && Live(local) &&
                 BitConverter.ToUInt32(b, 20) == IdOf(local))
+            {
+                Trace($"strike confirmed seq={BitConverter.ToInt32(b, 24)} target={BitConverter.ToUInt32(b, 28)}");
                 PlayImpact(BitConverter.ToInt32(b, 24), BitConverter.ToUInt32(b, 28));
+            }
             else if (!Host && kind == State && seq > received && b.Length >= 24)
             {
                 int count = BitConverter.ToInt32(b, 20);
