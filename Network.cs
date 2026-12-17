@@ -87,7 +87,7 @@ public sealed partial class Plugin
             var target = pair.Value.GetComponent<Hittable>();
             if (target) display[pair.Key] = (target.health, target.maxHealth, false);
         }
-        var rakes = enemies.Select(t => t.Body).OfType<CustomerKillingEntity>()
+        var rakes = All<CustomerKillingEntity>()
             .Where(r => Live(r)).Select(r => IdOf(r)).Concat(turned.Keys).Distinct().ToArray();
         var b = Packet(State, 24 + display.Count * Rules.HealthBytes + rakes.Length * 5);
         BitConverter.TryWriteBytes(b.AsSpan(20), display.Count);

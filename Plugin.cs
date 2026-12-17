@@ -80,7 +80,7 @@ public sealed partial class Plugin : BasePlugin
         bleed = Setting("BleedPerSecond", 1, 100);
         petCombat = Setting("PetCombat", 1, 1);
         bite = Setting("PetDamage", 15, 1000);
-        chance = Setting("TurnChance", 100, 100);
+        chance = Setting("TurnChance", 66, 100);
         ModSettingsRegistry.Register(Id, new ModSettingsModOptions
         {
             Name = "CombatMod",

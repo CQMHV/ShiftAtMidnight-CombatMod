@@ -9,6 +9,7 @@ public static class SpawnChecks
 {
     class Ref { public static implicit operator bool(Ref r) => r != null; }
     class Behaviour : Ref { public bool enabled = true; }
+    static class Time { public static float unscaledTime=0; }
     class Light : Behaviour {}
     class Canvas : Behaviour {}
     class AudioSource : Ref { public bool mute; }
@@ -66,6 +67,12 @@ public static class SpawnChecks
         if (!a.hit.ignoreRunAwayEvent || a.hit.dontDestroyOnDeath || a.hit.health!=123 || a.hit.maxHealth!=456 ||
             b.hit.ignoreRunAwayEvent || b.hit.health!=100000) throw new Exception("proxy health and death");
         if (!a.Quiet || !b.Native || !b.particles.enabled || b.sound.mute || !b.visuals[0].enabled || b.visuals[2].enabled) throw new Exception("late state");
+        var unknown = new CustomerKillingEntity();
+        unknown.Object.Id=(5,0);
+        unknown.Spawned();
+        Time.unscaledTime=3.1f;
+        ResolveSpawns();
+        if (!unknown.Native || unknown.sound.mute || pending.ContainsKey(5)) throw new Exception("lost classification");
         var early = new CustomerKillingEntity();
         early.Spawned();
         if (!early.Quiet || pending.Count!=0 || early.hit.health != 123) throw new Exception("early state");

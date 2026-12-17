@@ -17,6 +17,8 @@ public sealed partial class Plugin
     sealed class Sight
     {
         public float Next;
+        public Transform Patrol;
+        public float PatrolUntil;
         public PlayerManager Player;
         public Pet LockedPet;
         public readonly Dictionary<uint, Pet> Attackers = new();
@@ -81,6 +83,7 @@ public sealed partial class Plugin
         sight.LockedPet = pet;
         // Never redirect a swing after its windup has started.
         if (r.attacking || r.hasReachedNearestNPC) return;
+        if (selected || pet) sight.Patrol = null;
         sight.Player = selected;
         if (selected)
         {
@@ -99,5 +102,6 @@ public sealed partial class Plugin
         }
         petAttacks.Remove(id);
         if (r.target || r.targetingPlayer) r.ClearTarget();
+        Patrol(r, sight);
     }
 }

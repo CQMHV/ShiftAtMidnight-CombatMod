@@ -67,6 +67,7 @@ public sealed partial class Plugin
     sealed class Effects(CustomerKillingEntity entity)
     {
         public readonly CustomerKillingEntity Entity = entity;
+        public readonly float Started = Time.unscaledTime;
         readonly List<Behaviour> visuals = new();
         readonly List<ParticleSystemRenderer> particles = new();
         readonly List<AudioSource> sounds = new();
@@ -102,7 +103,12 @@ public sealed partial class Plugin
         {
             var view = pending[id];
             if (!Live(view.Entity)) { pending.Remove(id); continue; }
-            if (!classifications.TryGetValue(id, out bool converted)) continue;
+            if (!classifications.TryGetValue(id, out bool converted))
+            {
+                // A missing host update must not suppress a native encounter forever.
+                if (Time.unscaledTime - view.Started < 3f) continue;
+                classifications[id] = false;
+            }
             pending.Remove(id);
             if (converted) { ConfigureProxy(view.Entity, id); continue; }
             view.Restore();
@@ -120,7 +126,7 @@ public sealed partial class Plugin
             {
                 dying.CancelInvoke();
                 dying.enabled = false;
-                logger.LogInfo($"Converted enemy {id} killed, native flesh drop");
+                Trace($"Converted enemy {id} killed, native flesh drop");
                 return;
             }
             TraceDeath(__instance);
@@ -176,7 +182,7 @@ public sealed partial class Plugin
             if (rake.pathfinder) rake.pathfinder.maxSpeed = speed;
             rake.ClearTarget();
             rake.nextRetargetTime = 0;
-            logger.LogInfo($"Impostor {id} became ForestRake {created.Id.Raw}, speed={speed}, HP={hp}");
+            Trace($"Impostor {id} became ForestRake {created.Id.Raw}, speed={speed}, HP={hp}");
         }
         catch (Exception ex) { Warn(ex); }
     }
