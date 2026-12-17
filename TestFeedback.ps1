@@ -103,6 +103,18 @@ public static class FeedbackChecks
         Time.unscaledTime=7; RememberImpact(15,inv,3,new(),false);
         ValidateHit(local,3,0,default,15);
         Check(marker.count==6,"exhausted downed health");
+        traceId=2;
+        pets[2].TakePetHit(100,2,8,100);
+        Time.unscaledTime=9; RememberImpact(16,inv,2,new(),false);
+        ValidateHit(local,2,0,default,16);
+        Check(pets[2].Out && pets[2].Downed.Hp==70 && marker.count==7,"downed pet gun damage and marker");
+        Time.unscaledTime=10; RememberImpact(17,inv,2,new(),false);
+        ValidateHit(local,2,1,default,17);
+        Check(pets[2].Downed.Hp==40 && marker.count==8,"downed pet melee");
+        pets[2].Downed.Tick(40,false,1);
+        Time.unscaledTime=11; RememberImpact(18,inv,2,new(),false);
+        ValidateHit(local,2,0,default,18);
+        Check(pets[2].Eliminated && marker.count==8,"no feedback after pet bleed out");
     }
 }
 '@)

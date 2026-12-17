@@ -78,7 +78,7 @@ public sealed partial class Plugin
         if (!r.hasReachedNearestNPC || !petAttacks.Remove(IdOf(r), out uint id)) return false;
         if (!animals.TryGetValue(id, out var pet) || !Live(pet) || !pets.TryGetValue(id, out var hp) || hp.Out)
             return false;
-        if (hp.TakeHit(r.damageToPlayer, PartySize, Time.time))
+        if (hp.TakePetHit(r.damageToPlayer, PartySize, Time.time, scale.Value))
             Trace($"pet impact source={IdOf(r)} pet={id} HP={hp.Hp:F2}");
         return false;
     }
@@ -107,12 +107,21 @@ public sealed partial class Plugin
                 Move(id, pet, null, true);
                 bool aid = helping.Any(x => x.Value.Pet == id && x.Value.Until >= now &&
                     players.TryGetValue(x.Key, out var p) && CanHelp(p, pet));
-                float progress = aid ? healProgress.GetValueOrDefault(id) + Mathf.Min(.25f, now - lastAid.GetValueOrDefault(id, now)) : 0;
+                float elapsed = now - lastAid.GetValueOrDefault(id, now);
+                life.Downed?.Tick(elapsed, aid, bleed.Value);
+                if (life.Eliminated)
+                {
+                    healProgress.Remove(id);
+                    lastAid.Remove(id);
+                    continue;
+                }
+                float progress = aid ? healProgress.GetValueOrDefault(id) + Mathf.Min(.25f, elapsed) : 0;
                 lastAid[id] = now;
                 healProgress[id] = progress;
                 if (progress >= 3)
                 {
                     life.Rescue(now);
+                    lastAid.Remove(id);
                     healProgress.Remove(id);
                     Restore(id);
                 }
@@ -242,8 +251,8 @@ public sealed partial class Plugin
         {
             if (!Live(pair.Value) || !pets.TryGetValue(pair.Key, out var hp)) continue;
             float d = Vector3.Distance(__instance.transform.position, pair.Value.transform.position);
-            hp.TakeHit(Rules.BlastDamage(d, __instance.explosionRadius, __instance.playerCloseDamage,
-                __instance.playerFarDamage), PartySize, Time.time);
+            hp.TakePetHit(Rules.BlastDamage(d, __instance.explosionRadius, __instance.playerCloseDamage,
+                __instance.playerFarDamage), PartySize, Time.time, scale.Value);
         }
     }
 }

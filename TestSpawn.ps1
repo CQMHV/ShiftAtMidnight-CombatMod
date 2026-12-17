@@ -19,7 +19,7 @@ public static class SpawnChecks
         public bool ignoreRunAwayEvent, dontDestroyOnDeath=true, dontPunishForKilling, die=false;
         public float maxHealth=100000, health=100000;
     }
-    static Dictionary<uint,(float Hp,float Max)> display=new();
+    static Dictionary<uint,(float Hp,float Max,bool PetDown)> display=new();
     class CustomerKillingEntity : Ref
     {
         public Hittable hit = new();
@@ -61,7 +61,7 @@ public static class SpawnChecks
         if (!a.Quiet || !b.Quiet || !a.Proxy) throw new Exception("pending");
         classifications[0]=true;
         classifications[1]=false;
-        display[0]=(123,456);
+        display[0]=(123,456,false);
         ResolveSpawns();
         if (!a.hit.ignoreRunAwayEvent || a.hit.dontDestroyOnDeath || a.hit.health!=123 || a.hit.maxHealth!=456 ||
             b.hit.ignoreRunAwayEvent || b.hit.health!=100000) throw new Exception("proxy health and death");

@@ -14,8 +14,8 @@ public static class CombatChecks
     {
         Check(Rules.TurnedHealth(1)==380 && Rules.TurnedHealth(2)==470 &&
             Rules.TurnedHealth(3)==560 && Rules.TurnedHealth(4)==650, "Shrieking Doll Lv.1 health scaling");
-        Check(Rules.ValidState(24,0) && Rules.ValidState(58,2), "health and rake sections");
-        Check(!Rules.ValidState(57,2) && !Rules.ValidState(24,int.MaxValue) && !Rules.ValidState(24,-1), "reject malformed sections");
+        Check(Rules.ValidState(24,0) && Rules.ValidState(60,2), "health and rake sections");
+        Check(!Rules.ValidState(59,2) && !Rules.ValidState(24,int.MaxValue) && !Rules.ValidState(24,-1), "reject malformed sections");
         foreach (int health in new[] { 100, 150, 200 })
         {
             var hp = new Life(health);
@@ -50,6 +50,36 @@ public static class CombatChecks
         pet.Tick(1,true,1);
         pet.Damage(50);
         Check(pet.Out, "direct damage during rescue");
+        var injured = new Life(150);
+        Check(injured.TakePetHit(180,2,1,50) && injured.Out && !injured.Eliminated &&
+            injured.PetDisplay == (75f,75f,true), "separate downed pool and no overflow");
+        Check(!injured.TakePetHit(30,2,1.05,50), "shared cooldown across downing");
+        injured.Downed.Tick(1.5,false,2);
+        injured.Downed.Tick(5,true,2);
+        Check(injured.Downed.Hp==73 && injured.TakePetHit(30,2,2,50) && injured.Downed.Hp==43,
+            "rescue pauses bleeding but not damage");
+        injured.Downed.Tick(.5,false,2);
+        Check(injured.Downed.Hp==41, "bleeding resumes after interrupted rescue");
+        injured.Recover(60); injured.Eat(); injured.ShareTreatment(30);
+        Check(injured.Out && injured.Downed.Hp==41, "healing cannot recover a downed pet");
+        injured.Rescue(61);
+        Check(!injured.Out && injured.PetDisplay==(75f,150f,false), "rescue returns half normal health");
+        injured.TakePetHit(100,2,62,100);
+        Check(injured.Downed.Hp==150, "fresh downed pool on second fall");
+        injured.TakePetHit(Rules.BlastDamage(1,4,150,50),2,64,100);
+        injured.Rescue(65);
+        Check(injured.Eliminated && !injured.TakePetHit(10,2,66,100) && !injured.PetDisplay.PetDown, "blast eliminates, no rescue");
+        var solo=new Life(100);
+        solo.TakePetHit(200,1,1,100);
+        solo.TakePetHit(30,1,2,100);
+        Check(solo.Downed.Hp==82,"solo multiplier applied once");
+        solo.Downed.Tick(82,false,1);
+        Check(solo.Eliminated, "bleed out");
+        var disabled=new Life(100);
+        disabled.TakePetHit(100,2,1,0);
+        Check(disabled.PetDisplay.PetDown && disabled.Downed==null && !disabled.Eliminated,"disabled downed HP");
+        disabled.Rescue(2);
+        Check(disabled.Hp==50,"rescue with bleeding disabled");
         var owned = new Life(100);
         owned.MatchMaximum(150);
         Check(owned.Hp==150 && owned.Max==150, "maximum health");

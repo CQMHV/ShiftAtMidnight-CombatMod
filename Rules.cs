@@ -8,6 +8,10 @@ internal sealed class Life
     public float Max { get; private set; }
     public float Hp { get; private set; }
     public bool Out => Hp <= 0;
+    public Life Downed { get; private set; }
+    public bool Eliminated => Downed != null && Downed.Out;
+    public (float Hp, float Max, bool PetDown) PetDisplay =>
+        (Downed?.Hp ?? Hp, Downed?.Max ?? Max, Out && !Eliminated);
     private double elapsed;
     private double nextRecovery, nextHit;
 
@@ -46,10 +50,21 @@ internal sealed class Life
         if (amount > 1) Heal(amount);
     }
 
-    public bool TakeHit(float damage, int players, double now)
+    public bool TakePetHit(float damage, int players, double now, int downedPercent)
     {
-        if (Out || now < nextHit || damage <= 0 || !float.IsFinite(damage)) return false;
-        Damage(Rules.PlayerDamage(damage, players));
+        if (Downed != null) return ApplyHit(Downed, damage, players, now);
+        if (!TakeHit(damage, players, now)) return false;
+        if (Out && downedPercent > 0) Downed = new Life(Max * downedPercent / 100f);
+        return true;
+    }
+
+    public bool TakeHit(float damage, int players, double now) => ApplyHit(this, damage, players, now);
+
+    // The standing and downed pools share one damage cooldown.
+    private bool ApplyHit(Life pool, float damage, int players, double now)
+    {
+        if (pool.Out || now < nextHit || damage <= 0 || !float.IsFinite(damage)) return false;
+        pool.Damage(Rules.PlayerDamage(damage, players));
         nextHit = now + .1;
         nextRecovery = now + 5;
         return true;
@@ -66,7 +81,8 @@ internal sealed class Life
 
     public void Rescue(double now)
     {
-        if (!Out) return;
+        if (!Out || Eliminated) return;
+        Downed = null;
         Hp = Max / 2;
         nextRecovery = now;
     }
@@ -85,8 +101,9 @@ internal static class Rules
     // Shrieking Doll Lv.1 adds 90 HP for each player, including the first.
     public static int TurnedHealth(int players) => 290 + 90 * players;
 
+    public const int HealthBytes = 13;
     public static bool ValidState(int length, int count) => length >= 24 && length <= 4096 &&
-        count >= 0 && count <= (length - 24) / 12 && (length - 24 - count * 12) % 5 == 0;
+        count >= 0 && count <= (length - 24) / HealthBytes && (length - 24 - count * HealthBytes) % 5 == 0;
     public static bool CanAttack(Kind from, Kind to, bool down = false) => from switch
     {
         Kind.Player => true,

@@ -103,8 +103,12 @@ public sealed partial class Plugin
             !float.IsFinite(direction.sqrMagnitude) || Mathf.Abs(direction.sqrMagnitude - 1) > .02f ||
             Vector3.Dot(p.inventoryMan.playerShootPoint.forward, direction) < .5f ||
             Time.time < lastShot.GetValueOrDefault(IdOf(p)) || id == 0 || id != Trace(p, direction, mode == 1, out _)) return;
-        if (!pets.TryGetValue(id, out var hp) && !downed.TryGetValue(id, out hp)) return;
+        bool pet = pets.TryGetValue(id, out var hp);
+        if (!pet && !downed.TryGetValue(id, out hp)) return;
         lastShot[IdOf(p)] = Time.time + (mode == 1 ? .4f : .1f);
-        if (hp.TakeHit(Rules.FriendlyDamage(mode), PartySize, Time.time)) ConfirmImpact(p, number, id);
+        int damage = Rules.FriendlyDamage(mode);
+        bool applied = pet ? hp.TakePetHit(damage, PartySize, Time.time, scale.Value)
+            : hp.TakeHit(damage, PartySize, Time.time);
+        if (applied) ConfirmImpact(p, number, id);
     }
 }

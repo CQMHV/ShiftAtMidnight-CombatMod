@@ -66,6 +66,7 @@ public static class PartyCheck
     static Dictionary<uint,CustomerKillingEntity> turned=new();
     static Pet hidden;
     static bool ClearPath(CustomerKillingEntity r,Pet p) => clear && p!=hidden;
+    static class scale { internal static int Value=100; }
     static class Time { public static float time=1; }
     static class Vector3 { public static float Distance(int a,int b)=>Math.Abs(a-b); }
     class Hittable : Ref { internal bool die=false; internal float health=100;

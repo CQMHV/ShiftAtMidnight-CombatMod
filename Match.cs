@@ -17,7 +17,7 @@ public sealed partial class Plugin
     static bool Live(NetworkBehaviour obj) => obj && obj.Object && obj.Object.IsValid && obj.Runner == runner;
     static uint IdOf(NetworkBehaviour obj) => Live(obj) ? obj.Object.Id.Raw : 0;
     static readonly Dictionary<uint, Life> downed = new(), pets = new();
-    static readonly Dictionary<uint, (float Hp, float Max)> display = new();
+    static readonly Dictionary<uint, (float Hp, float Max, bool PetDown)> display = new();
     static readonly Dictionary<uint, PlayerManager> players = new();
     static readonly Dictionary<uint, Pet> animals = new();
     static readonly Dictionary<uint, CustomerKillingEntity> turned = new();

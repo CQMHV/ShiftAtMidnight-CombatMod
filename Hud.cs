@@ -101,18 +101,20 @@ public sealed partial class Plugin
             {
                 if (!Live(x.Value) || !display.TryGetValue(x.Key, out var life)) continue;
                 float d = Vector3.Distance(x.Value.transform.position, local.transform.position);
-                if (d > 8 && life.Hp > 0) continue;
+                if (d > 8 && !life.PetDown && life.Hp > 0) continue;
                 string info = Mathf.CeilToInt(life.Hp) + " / " + Mathf.CeilToInt(life.Max);
-                if (life.Hp <= 0)
+                if (life.PetDown)
                 {
-                    info = L("down");
+                    string health = life.Hp > 0 ? "  " + info : "";
+                    info = L("down") + health;
                     if (d < nearest && CanHelp(local, x.Value))
                     {
-                        info = L("help");
+                        info = L("help") + health;
                         if (!Cursor.visible && Keyboard.current != null && Keyboard.current.eKey.isPressed)
                         { nearest = d; aidTarget = x.Key; }
                     }
                 }
+                else if (life.Hp <= 0) info = L("out");
                 Row(count++, x.Value.petName + "    " + info, life.Hp / life.Max, true);
             }
         }

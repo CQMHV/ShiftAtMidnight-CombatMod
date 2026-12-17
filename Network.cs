@@ -14,7 +14,7 @@ namespace Midnight.Combat;
 
 public sealed partial class Plugin
 {
-    const int Magic = 0x434D4231, Status = 2, Strike = 3, Confirmed = 4, State = 1;
+    const int Magic = 0x434D4231, Status = 2, Strike = 3, Confirmed = 4, State = 5;
     static NetworkEvents events;
     static bool enabledTransfer;
     static int serial, received;
@@ -77,19 +77,19 @@ public sealed partial class Plugin
     static void Publish()
     {
         display.Clear();
-        foreach (var pair in downed) display[pair.Key] = (pair.Value.Hp, pair.Value.Max);
-        foreach (var pair in pets) display[pair.Key] = (pair.Value.Hp, pair.Value.Max);
+        foreach (var pair in downed) display[pair.Key] = (pair.Value.Hp, pair.Value.Max, false);
+        foreach (var pair in pets) display[pair.Key] = pair.Value.PetDisplay;
         if (peers.Count == 0 || Time.time < nextState) return;
         nextState = Time.time + .4f;
         foreach (var pair in turned)
         {
             if (!Live(pair.Value)) continue;
             var target = pair.Value.GetComponent<Hittable>();
-            if (target) display[pair.Key] = (target.health, target.maxHealth);
+            if (target) display[pair.Key] = (target.health, target.maxHealth, false);
         }
         var rakes = enemies.Select(t => t.Body).OfType<CustomerKillingEntity>()
             .Where(r => Live(r)).Select(r => IdOf(r)).Concat(turned.Keys).Distinct().ToArray();
-        var b = Packet(State, 24 + display.Count * 12 + rakes.Length * 5);
+        var b = Packet(State, 24 + display.Count * Rules.HealthBytes + rakes.Length * 5);
         BitConverter.TryWriteBytes(b.AsSpan(20), display.Count);
         int i = 24;
         foreach (var pair in display)
@@ -97,7 +97,8 @@ public sealed partial class Plugin
             BitConverter.TryWriteBytes(b.AsSpan(i), pair.Key);
             BitConverter.TryWriteBytes(b.AsSpan(i + 4), pair.Value.Hp);
             BitConverter.TryWriteBytes(b.AsSpan(i + 8), pair.Value.Max);
-            i += 12;
+            b[i + 12] = pair.Value.PetDown ? (byte)1 : (byte)0;
+            i += Rules.HealthBytes;
         }
         foreach (var id in rakes)
         {
@@ -189,9 +190,9 @@ public sealed partial class Plugin
                 if (!Rules.ValidState(b.Length, count)) return false;
                 received = seq;
                 display.Clear();
-                int end = 24 + count * 12;
-                for (int i = 24; i < end; i += 12)
-                    display[BitConverter.ToUInt32(b, i)] = (BitConverter.ToSingle(b, i + 4), BitConverter.ToSingle(b, i + 8));
+                int end = 24 + count * Rules.HealthBytes;
+                for (int i = 24; i < end; i += Rules.HealthBytes)
+                    display[BitConverter.ToUInt32(b, i)] = (BitConverter.ToSingle(b, i + 4), BitConverter.ToSingle(b, i + 8), b[i + 12] != 0);
                 classifications.Clear();
                 for (int i = end; i < b.Length; i += 5)
                     classifications[BitConverter.ToUInt32(b, i)] = b[i + 4] != 0;
