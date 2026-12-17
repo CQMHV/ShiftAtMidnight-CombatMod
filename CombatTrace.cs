@@ -7,6 +7,7 @@ namespace Midnight.Combat;
 public sealed partial class Plugin
 {
     // Observer callbacks only. A source callback can run without damage being applied.
+    [System.Diagnostics.Conditional("DEBUG")]
     static void Trace(string message) =>
         logger.LogInfo($"Combat trace f={Time.frameCount} t={Time.time:F3} {message}");
 
