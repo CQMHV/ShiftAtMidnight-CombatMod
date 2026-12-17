@@ -21,7 +21,46 @@ public static class RemainsCheck
             typeof(T)==typeof(Renderer)?(object)new[]{mesh,disabled}:
             typeof(T)==typeof(Canvas)?(object)new[]{label}:new[]{collider});
     }
-    class NetworkObject:Ref { public (uint Raw,int Other) Id=(5,0); }
+    class Transform:Ref {
+        public int position=3,rotation=1,forward=1;
+        public int InverseTransformPoint(int p)=>p-position;
+    }
+    static class Quaternion { public const int identity=1; public static int Inverse(int r)=>1/r; }
+    class Rigidbody:Ref { public Transform transform=new(); public float linearVelocity; }
+    class Hittable:Ref {
+        public Ref deathObj=new();
+        public Transform transform=new();
+        public Transform[] fleshSpawnPoints={new(){position=4}};
+        public bool shootFleshInRandomDir;
+        public float fleshVelAmount=6;
+    }
+    class EventManager:Ref {
+        public static EventManager Instance=new();
+        public EventManager rat=>this;
+        public Hittable source=new();
+        public T GetComponent<T>() where T:class=>source as T;
+    }
+    static class UnityEngine {
+        public static class Object {
+            public static int effects;
+            public static void Instantiate(Ref obj,int pos,int rot){
+                if(obj!=EventManager.Instance.source.deathObj || pos!=41 || rot!=1)throw new Exception("wrong effect");
+                effects++;
+            }
+        }
+        public static class Random {
+            public static int onUnitSphere=>2;
+            public static float Range(float min,float max){
+                if(max!=EventManager.Instance.source.fleshVelAmount || max-min!=6)throw new Exception("velocity range");
+                return (min+max)/2;
+            }
+        }
+    }
+    class NetworkObject:Ref {
+        public (uint Raw,int Other) Id=(5,0);
+        public Rigidbody body=new();
+        public T GetComponent<T>() where T:class=>body as T;
+    }
     class Limb(string n):Ref {
         public string name=n;
         public NetworkObject prefab=new();
@@ -30,10 +69,11 @@ public static class RemainsCheck
     class Player:Ref { public Limb[] limbs={new("FleshLimb"), new("FleshHead"), new("FleshTorso")}; }
     class FusionNetworkManager:Ref {
         public static FusionNetworkManager Instance=new();
+        public NetworkObject last;
         public int count;
         public NetworkObject SpawnItem(NetworkObject prefab,int pos,int rot,object action){
-            if(prefab!=players[1].limbs[2].prefab || pos!=41 || rot!=12)throw new Exception("wrong prefab or location");
-            count++;return new NetworkObject();
+            if(prefab!=players[1].limbs[2].prefab || pos!=53 || rot!=12)throw new Exception("wrong prefab or location");
+            count++;return last=new NetworkObject();
         }
     }
     static bool Host=true;
@@ -54,13 +94,23 @@ public static class RemainsCheck
         display[7]=(0,false);
         for(int i=0;i<50;i++)UpdateBodies();
         if(pet.mesh.enabled || pet.collider.enabled || pet.label.enabled || FusionNetworkManager.Instance.count!=1)throw new Exception("host elimination");
+        if(UnityEngine.Object.effects!=1 || FusionNetworkManager.Instance.last.body.linearVelocity!=-3)throw new Exception("rat burst");
+        animals.Clear();UpdateBodies();animals[7]=pet;UpdateBodies();
+        if(UnityEngine.Object.effects!=1 || FusionNetworkManager.Instance.count!=1)throw new Exception("repeated death");
         RestoreBodies();
         if(!pet.mesh.enabled || !pet.collider.enabled || !pet.label.enabled || pet.disabled.enabled)throw new Exception("restore");
         Host=false;pet.HasStateAuthority=false;UpdateBodies();
-        if(pet.mesh.enabled || FusionNetworkManager.Instance.count!=1)throw new Exception("client duplicate");
+        if(pet.mesh.enabled || FusionNetworkManager.Instance.count!=1 || UnityEngine.Object.effects!=1)throw new Exception("late join");
         display[7]=(100,false);UpdateBodies();
         if(!pet.mesh.enabled || !pet.collider.enabled || !pet.label.enabled)throw new Exception("new shift");
+        display[7]=(0,false);UpdateBodies();UpdateBodies();
+        if(UnityEngine.Object.effects!=2 || FusionNetworkManager.Instance.count!=1)throw new Exception("client burst");
+        RestoreBodies();Host=true;pet.HasStateAuthority=true;
+        EventManager.Instance.source.shootFleshInRandomDir=true;
+        EventManager.Instance.source.fleshVelAmount=9;
+        UpdateBodies();
+        if(FusionNetworkManager.Instance.last.body.linearVelocity!=12 || UnityEngine.Object.effects!=3)throw new Exception("prefab parameters");
     }
 "@ + $body)
 [RemainsCheck]::Run()
-Write-Output 'Torso prefab, death position, host-only single drop, rescue and restoration passed.'
+Write-Output 'Rat effect, launch velocity, torso spawn, late join, deduplication, rescue and restoration passed.'

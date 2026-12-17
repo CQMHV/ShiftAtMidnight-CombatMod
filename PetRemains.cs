@@ -35,11 +35,15 @@ public sealed partial class Plugin
     }
 
     static readonly Dictionary<uint, HiddenPet> hiddenPets = new();
+    static readonly HashSet<uint> seenAlive = new();
+    static readonly HashSet<uint> eliminatedPets = new();
 
     static void RestoreBodies()
     {
         foreach (var body in hiddenPets.Values) body.Restore();
         hiddenPets.Clear();
+        seenAlive.Clear();
+        eliminatedPets.Clear();
     }
 
     static void UpdateBodies()
@@ -55,16 +59,31 @@ public sealed partial class Plugin
         {
             uint id = pair.Key;
             var pet = pair.Value;
-            if (!Live(pet) || !display.TryGetValue(id, out var hp) || hp.Hp > 0 || hp.PetDown ||
-                hiddenPets.ContainsKey(id)) continue;
+            if (!Live(pet) || !display.TryGetValue(id, out var hp)) continue;
+            if (hp.Hp > 0 || hp.PetDown)
+            {
+                seenAlive.Add(id);
+                eliminatedPets.Remove(id);
+                continue;
+            }
+            if (hiddenPets.ContainsKey(id)) continue;
             var body = new HiddenPet(pet);
             hiddenPets.Add(id, body);
             body.Hide();
-            if (Host && pet.HasStateAuthority) DropFlesh(pet);
+            if (!eliminatedPets.Add(id)) continue;
+            bool authority = Host && pet.HasStateAuthority;
+            // A late joiner must hide the body without replaying a past death.
+            if (!seenAlive.Remove(id) && !authority) continue;
+            var events = EventManager.Instance;
+            var rat = events && events.rat ? events.rat.GetComponent<Hittable>() : null;
+            if (authority) DropFlesh(pet, rat);
+            if (rat && rat.deathObj)
+                UnityEngine.Object.Instantiate(rat.deathObj, pet.transform.position, Quaternion.identity);
+            else logger.LogWarning($"Missing rat death effect for pet {id}");
         }
     }
 
-    static void DropFlesh(Pet pet)
+    static void DropFlesh(Pet pet, Hittable rat)
     {
         // Use the same registered network prefab as PlayerManager.SpawnFlesh.
         var manager = FusionNetworkManager.Instance;
@@ -76,9 +95,31 @@ public sealed partial class Plugin
                 if (!limb || limb.name != "FleshTorso") continue;
                 var prefab = limb.GetComponent<NetworkObject>();
                 if (!prefab) continue;
-                var item = manager.SpawnItem(prefab, pet.transform.position, pet.transform.rotation, null);
-                if (item) Trace($"pet={IdOf(pet)} dropped FleshTorso={item.Id.Raw}");
-                else logger.LogWarning($"Failed to spawn FleshTorso for pet {IdOf(pet)}");
+                var position = pet.transform.position;
+                var rotation = pet.transform.rotation;
+                if (rat && rat.fleshSpawnPoints != null && rat.fleshSpawnPoints.Length > 0 && rat.fleshSpawnPoints[0])
+                {
+                    var point = rat.fleshSpawnPoints[0];
+                    position += rotation * rat.transform.InverseTransformPoint(point.position);
+                    rotation *= Quaternion.Inverse(rat.transform.rotation) * point.rotation;
+                }
+                var item = manager.SpawnItem(prefab, position, rotation, null);
+                if (!item)
+                {
+                    logger.LogWarning($"Failed to spawn FleshTorso for pet {IdOf(pet)}");
+                    return;
+                }
+                // Match Hittable.SpawnFlesh without running the rat's death event
+                // or changing the shared prefab. Only the host rolls the velocity.
+                var body = item.GetComponent<Rigidbody>();
+                if (rat && body)
+                {
+                    var direction = rat.shootFleshInRandomDir ? UnityEngine.Random.onUnitSphere : -body.transform.forward;
+                    float speed = UnityEngine.Random.Range(rat.fleshVelAmount - 6f, rat.fleshVelAmount);
+                    body.linearVelocity = direction * speed;
+                    Trace($"pet={IdOf(pet)} dropped FleshTorso={item.Id.Raw} speed={speed:F2}");
+                }
+                else logger.LogWarning($"Missing rat or torso rigidbody for pet {IdOf(pet)}");
                 return;
             }
         }
