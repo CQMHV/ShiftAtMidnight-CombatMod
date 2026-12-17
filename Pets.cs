@@ -215,6 +215,7 @@ public sealed partial class Plugin
     }
     static void ReleasePets()
     {
+        RestoreBodies();
         foreach (var id in bites.Keys.ToArray()) CancelBite(id);
         foreach (var id in chasing.Keys.ToArray()) Restore(id);
         enemies.Clear(); petAttacks.Clear(); owners.Clear();

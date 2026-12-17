@@ -116,6 +116,7 @@ public sealed partial class Plugin
                 if (pair.Value.downed && Out(pair.Key)) Lock(pair.Key, pair.Value);
                 else Unlock(pair.Key);
             }
+            UpdateBodies();
             UpdateHud();
             NetworkTick();
             if (!Host && pending.Count > 0) ResolveSpawns();
