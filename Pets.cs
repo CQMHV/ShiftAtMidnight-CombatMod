@@ -94,6 +94,7 @@ public sealed partial class Plugin
         return true;
     }
 
+    const float RescueSeconds = 3f;
     static void Fight(float now)
     {
         foreach (var pair in pets)
@@ -118,7 +119,7 @@ public sealed partial class Plugin
                 float progress = aid ? healProgress.GetValueOrDefault(id) + Mathf.Min(.25f, elapsed) : 0;
                 lastAid[id] = now;
                 healProgress[id] = progress;
-                if (progress >= 3)
+                if (progress >= RescueSeconds)
                 {
                     life.Rescue(now);
                     lastAid.Remove(id);

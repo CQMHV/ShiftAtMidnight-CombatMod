@@ -7,7 +7,7 @@ using Fusion;
 using Il2CppInterop.Runtime;
 using Obj = UnityEngine.Object;
 
-using UnityEngine.InputSystem;
+using TMPro;
 using UnityEngine.UI;
 
 namespace Midnight.Combat;
@@ -43,6 +43,7 @@ public sealed partial class Plugin
         if (hud) Obj.Destroy(hud);
         if (font) Obj.Destroy(font);
         rows.Clear();
+        ResetRescuePrompt();
         labels.Clear();
         personalPet = 0;
         playerPosition = default;
@@ -161,6 +162,70 @@ public sealed partial class Plugin
         row.Bar.GetComponent<Image>().color = pet ? new Color(.4f, .9f, .74f) : new Color(1, .4f, .27f);
     }
 
+    static InteractManager promptOwner;
+    static GameObject prompt, hold;
+    static TextMeshProUGUI captionText;
+    static Image progressImage;
+    static float holdStarted;
+
+    static void ResetRescuePrompt()
+    {
+        if (hold) Obj.Destroy(hold);
+        if (progressImage) Obj.Destroy(progressImage.gameObject);
+        if (captionText) Obj.Destroy(captionText.gameObject);
+        if (prompt) Obj.Destroy(prompt);
+        promptOwner = null;
+    }
+
+    // Resolve the exact child in the copied widget, including inactive elements.
+    // Some controls (such as the radial fill) have a separate UI parent.
+    static GameObject CopyControl(GameObject source)
+    {
+        var root = promptOwner.promptObj.transform;
+        if (!source.transform.IsChildOf(root))
+            return Obj.Instantiate(source, source.transform.parent, false);
+        var path = new Stack<int>();
+        for (var node = source.transform; node != root; node = node.parent)
+            path.Push(node.GetSiblingIndex());
+        var copy = prompt.transform;
+        while (path.Count > 0) copy = copy.GetChild(path.Pop());
+        return copy.gameObject;
+    }
+
+    static bool ShowRescuePrompt(uint nearby)
+    {
+        var manager = nearby != 0 && Live(local) ? local.interactMan : null;
+        if (!manager || !manager.promptObj || !manager.promptText || !manager.holdText ||
+            !manager.completingTaskFillAmount || !JSONAccess.Instance || Cursor.visible || !manager.checkForInteractables || manager.curInteractable ||
+            manager.promptObj.activeInHierarchy || manager.completingTaskFillAmount.gameObject.activeInHierarchy)
+        {
+            if (prompt) prompt.SetActive(false);
+            if (hold) hold.SetActive(false);
+            if (captionText) captionText.gameObject.SetActive(false);
+            if (progressImage) progressImage.gameObject.SetActive(false);
+            return false;
+        }
+        if (manager != promptOwner || !prompt || !captionText || !hold || !progressImage)
+        {
+            ResetRescuePrompt();
+            promptOwner = manager;
+            prompt = Obj.Instantiate(manager.promptObj, manager.promptObj.transform.parent, false);
+            captionText = CopyControl(manager.promptText.gameObject).GetComponent<TextMeshProUGUI>();
+            hold = CopyControl(manager.holdText);
+            progressImage = CopyControl(manager.completingTaskFillAmount.gameObject).GetComponent<Image>();
+        }
+        captionText.font = JSONAccess.Instance.languageFonts[SaveManager.CurrentLanguageInt];
+        captionText.text = L("help") + "  <noparse>" + animals[nearby].petName + "</noparse>";
+        prompt.SetActive(true);
+        captionText.gameObject.SetActive(true);
+        hold.SetActive(true);
+        bool pressed = Input.GetKey(manager.ConvertStringToKeyCode(PlayerPrefs.GetString("Keybind7")));
+        if (!pressed || aidTarget != nearby) holdStarted = Time.time;
+        progressImage.fillAmount = Mathf.Clamp01((Time.time - holdStarted) / RescueSeconds);
+        progressImage.gameObject.SetActive(pressed);
+        return pressed;
+    }
+
     // Keep only identity between scans. Each displayed value comes from the
     // current host snapshot, which also contains non-HUD monster health.
     static readonly Dictionary<uint, (string Name, bool Pet)> labels = new();
@@ -192,7 +257,8 @@ public sealed partial class Plugin
                 nearby = x.Key;
             }
         }
-        aidTarget = nearby != 0 && !Cursor.visible && Keyboard.current != null && Keyboard.current.eKey.isPressed ? nearby : 0;
+        try { aidTarget = ShowRescuePrompt(nearby) ? nearby : 0; }
+        catch (Exception ex) { aidTarget = 0; ResetRescuePrompt(); Warn(ex); }
 
         if (!labels.ContainsKey(self)) RestoreHealth();
         int left = 0;
@@ -206,7 +272,7 @@ public sealed partial class Plugin
             string info = Mathf.CeilToInt(life.Hp) + " / " + Mathf.CeilToInt(life.Max);
             if (life.Hp <= 0 && !life.PetDown) info = L("out");
             else if (!label.Pet || life.PetDown)
-                info = L(id == nearby ? "help" : "down") + (life.Hp > 0 ? "  " + info : "");
+                info = L("down") + (life.Hp > 0 ? "  " + info : "");
             int slot = id == self || mine ? -1 : left++;
             Row(count++, label.Name + "    " + info, life.Hp / life.Max, label.Pet, slot);
         }
