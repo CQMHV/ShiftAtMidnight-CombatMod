@@ -11,7 +11,7 @@ Fight alongside your pet, rescue bleeding teammates and prepare for a second fig
 - **Mod manager** — Install CombatMod by HopeWriteDream in your Shift At Midnight profile with its dependencies.
 - **Manual** — Close the game. Install [BepInEx IL2CPP 6.0.788](https://thunderstore.io/c/shift-at-midnight/p/BepInEx/BepInExPack_IL2CPP/), [ShiftAtMidnightLocalizationAPI 1.0.0](https://thunderstore.io/c/shift-at-midnight/p/Ice_Box_Studio_SAM/ShiftAtMidnightLocalizationAPI/) and [ModSettingsMenu 1.1.0](https://thunderstore.io/c/shift-at-midnight/p/Ice_Box_Studio_SAM/ModSettingsMenu/). Download the Windows ZIP from [Releases](https://github.com/CQMHV/ShiftAtMidnight-CombatMod/releases/latest) or use the Thunderstore ZIP. Merge its `BepInEx` folder into the folder containing `ShiftAtMidnight.exe`.
 
-Keep `CombatMod.dll` and `CombatMod.Localization.json` together in `BepInEx/plugins/CombatMod/`. Check `BepInEx/LogOutput.log` for `CombatMod 1.1.0 ready` after launching.
+Keep `CombatMod.dll` and `CombatMod.Localization.json` together in `BepInEx/plugins/CombatMod/`. Check `BepInEx/LogOutput.log` for `CombatMod 1.2.0 ready` after launching.
 
 ## During a shift
 

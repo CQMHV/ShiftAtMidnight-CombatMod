@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-18
+
+### Added
+
+- Transformed impostors are now a distinct monster type called **Mutant**. Optional integrations such as VRMAvatarMod 1.4.0 can distinguish them from Forest Rakes on hosts and guests.
+
+### Changed
+
+- The host setting for transformation chance is now `MutantChance`. If you customized `TurnChance`, set your preferred value again after updating. The default is 66%.
+
+### Fixed
+
+- Mutants now play their running animation at 40% speed to match their movement. Attack timing and native Forest Rakes are unchanged.
+
 ## [1.1.0] - 2026-12-18
 
 **Update everyone in the lobby to 1.1.0 before playing.** The hit and room state messages have changed. Existing host configurations retain their saved values. Check pet damage and transformation chance if you want the new defaults.
@@ -43,6 +57,7 @@ All players need the same version. Install BepInEx IL2CPP, ModSettingsMenu and S
 
 Local playtesting used game version 1.0.3. Guest hit confirmation passed simulated tests and still needs a live multiplayer retest.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-CombatMod/releases/tag/v1.0.0

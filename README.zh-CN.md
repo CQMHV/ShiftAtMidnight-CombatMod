@@ -11,7 +11,7 @@
 - **模组管理器**　在 Shift At Midnight 配置档中安装 HopeWriteDream 发布的 CombatMod 和依赖。
 - **手动安装**　退出游戏，装好 [BepInEx IL2CPP 6.0.788](https://thunderstore.io/c/shift-at-midnight/p/BepInEx/BepInExPack_IL2CPP/)、[ShiftAtMidnightLocalizationAPI 1.0.0](https://thunderstore.io/c/shift-at-midnight/p/Ice_Box_Studio_SAM/ShiftAtMidnightLocalizationAPI/) 和 [ModSettingsMenu 1.1.0](https://thunderstore.io/c/shift-at-midnight/p/Ice_Box_Studio_SAM/ModSettingsMenu/)。从 [GitHub Releases](https://github.com/CQMHV/ShiftAtMidnight-CombatMod/releases/latest) 下载 Windows 压缩包，或使用 Thunderstore 下载的 ZIP。把包内的 `BepInEx` 文件夹合并到 `ShiftAtMidnight.exe` 所在目录。
 
-确保 `BepInEx/plugins/CombatMod/` 里有 `CombatMod.dll` 和 `CombatMod.Localization.json`。启动后在 `BepInEx/LogOutput.log` 搜索 `CombatMod 1.1.0 ready` 即可确认加载。
+确保 `BepInEx/plugins/CombatMod/` 里有 `CombatMod.dll` 和 `CombatMod.Localization.json`。启动后在 `BepInEx/LogOutput.log` 搜索 `CombatMod 1.2.0 ready` 即可确认加载。
 
 ## 玩法
 
