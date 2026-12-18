@@ -114,7 +114,7 @@ internal sealed class Life
     }
 }
 
-internal enum Kind { Player, Pet, Human, Impostor, Turned, Monster }
+internal enum Kind { Player, Pet, Human, Impostor, Mutant, Monster }
 internal readonly record struct FriendlyRule(int Mode, int Fixed, int Percent)
 {
     public bool Valid => Mode is >= 0 and <= 2 && Fixed is >= 0 and <= 1000 && Percent is >= 0 and <= 500;
@@ -129,7 +129,7 @@ internal readonly record struct FriendlyRule(int Mode, int Fixed, int Percent)
 
 internal static class Rules
 {
-    public const int TurnedDamage = 10;
+    public const int MutantDamage = 10;
     public const float PetChaseSpeed = 7f;
     public const int DefaultPetDamage = 50;
     public static float PlayerDamage(float damage, int players) => players == 1 ? damage * .6f : damage;
@@ -152,7 +152,7 @@ internal static class Rules
     };
 
     // Shrieking Doll Lv.1 adds 90 HP for each player, including the first.
-    public static int TurnedHealth(int players) => 290 + 90 * players;
+    public static int MutantHealth(int players) => 290 + 90 * players;
 
     public const int HealthBytes = 13;
     public static bool ValidState(int length, int count) => length >= StateHeader && length <= 4096 &&
@@ -160,11 +160,11 @@ internal static class Rules
     public static bool CanAttack(Kind from, Kind to, bool down = false) => from switch
     {
         Kind.Player => true,
-        Kind.Pet => to is Kind.Monster or Kind.Turned,
+        Kind.Pet => to is Kind.Monster or Kind.Mutant,
         Kind.Monster => !down && to == Kind.Player,
-        Kind.Turned => !down && (to is Kind.Player or Kind.Pet),
+        Kind.Mutant => !down && (to is Kind.Player or Kind.Pet),
         _ => false
     };
 
-    public static bool CanTurn(bool impostor, int chance, int roll) => impostor && roll < chance;
+    public static bool CanMutate(bool impostor, int chance, int roll) => impostor && roll < chance;
 }

@@ -69,7 +69,7 @@ public static class PartyCheck
     static bool retreat;
     static bool StillThreat(Hittable target)=>!retreat;
     static bool clear=true;
-    static Dictionary<uint,CustomerKillingEntity> turned=new();
+    static Dictionary<uint,CustomerKillingEntity> mutants=new();
     static Pet hidden;
     static bool ClearPath(CustomerKillingEntity r,Pet p) => clear && p!=hidden;
     static class scale { internal static int Value=100; }
@@ -106,7 +106,7 @@ public static class PartyCheck
         internal T GetComponent<T>() where T:new()=>new T();
     }
     static uint IdOf(CustomerKillingEntity r)=>123;
-    static bool AllowNpc(CustomerKillingEntity r)=>!Host || !turned.ContainsKey(IdOf(r));
+    static bool AllowNpc(CustomerKillingEntity r)=>!Host || !mutants.ContainsKey(IdOf(r));
     static void Trace(string message){}
 '@ + $chase + $move + $owner + $treat + $impact + $patrol + $vision + $gate + $bite + $fed + @'
     public static void Run()
@@ -134,7 +134,7 @@ public static class PartyCheck
                 throw new Exception("native forest rake must ignore pets");
         }
         if(first.Hp!=100 || rake.hasReachedNearestNPC) throw new Exception("native pet attack");
-        turned[123]=rake;
+        mutants[123]=rake;
         dog.transform.position=1;
         animals[4].transform.position=3;
         BeforeRake(rake,out var empty);
@@ -148,7 +148,7 @@ public static class PartyCheck
         }
         Attack(new Hittable {immune=true});
         if(senses[123].Attackers.Count!=0) throw new Exception("immune target");
-        turned[456]=new CustomerKillingEntity();
+        mutants[456]=new CustomerKillingEntity();
         Attack(new Hittable {id=456});
         if(senses[123].Attackers.Count!=0 || senses[456].Attackers.Count!=1) throw new Exception("shared aggro");
         Attack(new Hittable());
@@ -223,7 +223,7 @@ public static class PartyCheck
         ShareTreatment(b,30);
         if (first.Hp!=60 || first.Max!=150 || second.Hp!=60) throw new Exception("network owner");
         senses.Clear();
-        var hunter=turned[123]=new CustomerKillingEntity();
+        var hunter=mutants[123]=new CustomerKillingEntity();
         void Scan(){ Time.time+=.21f; GuardRake(hunter); }
         a.transform.position=7; b.transform.position=3;
         hidden=b;
@@ -310,7 +310,7 @@ public class ThreatTest {
         public Transform[] forestRakeSpawnPoints={new(){position=new(20)}};
     }
     static Store store=new();
-    static Dictionary<int,CustomerKillingEntity> turned=new();
+    static Dictionary<int,CustomerKillingEntity> mutants=new();
     static int IdOf(Component c)=>1;
     static bool Live(Component c)=>c;
     public static void Run(){
@@ -324,9 +324,9 @@ public class ThreatTest {
         r.runningToExit=true;
         if(Eligible(r,hit)) throw new Exception("exit");
         r.runningToExit=false;
-        turned.Add(1,r);
+        mutants.Add(1,r);
         r.transform.position=new(22);
-        if(!Eligible(r,hit))throw new Exception("converted");
+        if(!Eligible(r,hit))throw new Exception("mutant");
     }
 '@ + $eligible+'}')
 [ThreatTest]::Run()

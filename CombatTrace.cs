@@ -18,7 +18,7 @@ public sealed partial class Plugin
             var npc = hit.GetComponent<StoreBrowseBehaviour>();
             if (!npc && !hit.browseNPCScript && !hit.nuisanceNPCScript) return;
             var kind = npc ? (npc.isDoppelganger ? "impostor" : "human") : "other customer";
-            Trace($"death id={IdOf(hit)} object={hit.gameObject.name} kind={kind} chance={chance.Value} position={hit.transform.position}");
+            Trace($"death id={IdOf(hit)} object={hit.gameObject.name} kind={kind} mutantChance={mutantChance.Value} position={hit.transform.position}");
         }
         catch (Exception ex) { Warn(ex); }
     }
@@ -34,7 +34,7 @@ public sealed partial class Plugin
             var body = entity.GetComponentInChildren<SkinnedMeshRenderer>(true);
             bool active = body && body.enabled && body.gameObject.activeInHierarchy && body.sharedMesh;
             uint id = IdOf(entity);
-            Trace($"attack source=rake id={id} converted={turned.ContainsKey(id)} target={IdOf(target)} base={entity.damageToPlayer} distance={distance:F2} bodyActive={active} position={entity.transform.position}");
+            Trace($"attack source=rake id={id} mutant={mutants.ContainsKey(id)} target={IdOf(target)} base={entity.damageToPlayer} distance={distance:F2} bodyActive={active} position={entity.transform.position}");
         }
         catch (Exception ex) { Warn(ex); }
     }

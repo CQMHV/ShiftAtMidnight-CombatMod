@@ -12,7 +12,7 @@ public sealed partial class Plugin
     static bool Available(PlayerManager p) =>
         Live(p) && p.isActiveAndEnabled && !p.dead && !p.downed && !p.insideVent;
 
-    // Converted rakes have no slot in PlayerManager.enemiesList. Keep the doll's
+    // Mutants have no slot in PlayerManager.enemiesList. Keep the doll's
     // detection cadence and increments per observer, without changing the HUD.
     sealed class Sight
     {
@@ -38,7 +38,7 @@ public sealed partial class Plugin
         var r = __instance;
         if (!Host || !Live(r) || !r.HasStateAuthority || r.runningToExit) return;
         uint id = IdOf(r);
-        if (!turned.ContainsKey(id)) return;
+        if (!mutants.ContainsKey(id)) return;
         var sight = SightFor(id);
         if (Time.time < sight.Next) return;
         sight.Next = Time.time + .2f;

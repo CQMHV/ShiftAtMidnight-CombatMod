@@ -20,7 +20,7 @@ public sealed partial class Plugin
     static readonly Dictionary<uint, (float Hp, float Max, bool PetDown)> display = new();
     static readonly Dictionary<uint, PlayerManager> players = new();
     static readonly Dictionary<uint, Pet> animals = new();
-    static readonly Dictionary<uint, CustomerKillingEntity> turned = new();
+    static readonly Dictionary<uint, CustomerKillingEntity> mutants = new();
     static readonly HashSet<uint> replaced = new();
     static readonly Dictionary<uint, (GameObject collider, bool active, FPSController fps, float speed)> locked = new();
     static int shift;
@@ -40,7 +40,7 @@ public sealed partial class Plugin
         foreach (var id in locked.Keys.ToArray()) Unlock(id);
         Detach();
         downed.Clear(); since.Clear(); pets.Clear(); display.Clear(); players.Clear(); animals.Clear();
-        replaced.Clear(); turned.Clear(); senses.Clear();
+        replaced.Clear(); mutants.Clear(); senses.Clear();
         classifications.Clear();
         foreach (var id in pending.Keys.ToArray())
             if (!pending[id].Entity || !pending[id].Entity.Object || !pending[id].Entity.Object.IsValid)
@@ -156,9 +156,9 @@ public sealed partial class Plugin
         if (!Host) return;
         foreach (var id in downed.Keys.Where(i => !players.ContainsKey(i)).ToArray()) RemoveDown(id);
         foreach (var id in pets.Keys.Where(i => !animals.ContainsKey(i) || petCombat.Value == 0).ToArray()) RemovePet(id);
-        foreach (var id in turned.Keys.Where(i => !Live(turned[i])).ToArray())
+        foreach (var id in mutants.Keys.Where(i => !Live(mutants[i])).ToArray())
         {
-            turned.Remove(id);
+            mutants.Remove(id);
             senses.Remove(id);
             petAttacks.Remove(id);
         }
@@ -178,10 +178,10 @@ public sealed partial class Plugin
         {
             foreach (var p in revive)
                 if (Live(p) && p.downed && !p.dead) p.Revive();
-            foreach (var monster in turned.Values)
+            foreach (var monster in mutants.Values)
                 if (Live(monster)) FusionNetworkManager.Instance.DestroyItem(monster.gameObject);
         }
-        turned.Clear(); senses.Clear();
+        mutants.Clear(); senses.Clear();
         nextScan = 0;
     }
 

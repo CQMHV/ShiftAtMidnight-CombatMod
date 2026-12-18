@@ -12,8 +12,8 @@ public static class CombatChecks
 
     public static void Run()
     {
-        Check(Rules.TurnedHealth(1)==380 && Rules.TurnedHealth(2)==470 &&
-            Rules.TurnedHealth(3)==560 && Rules.TurnedHealth(4)==650, "Shrieking Doll Lv.1 health scaling");
+        Check(Rules.MutantHealth(1)==380 && Rules.MutantHealth(2)==470 &&
+            Rules.MutantHealth(3)==560 && Rules.MutantHealth(4)==650, "Shrieking Doll Lv.1 health scaling");
         Check(Rules.ValidState(36,0) && Rules.ValidState(72,2), "health and rake sections");
         Check(!Rules.ValidState(71,2) && !Rules.ValidState(36,int.MaxValue) && !Rules.ValidState(36,-1), "reject malformed sections");
         foreach (int health in new[] { 100, 150, 200 })
@@ -107,7 +107,7 @@ public static class CombatChecks
         owned.ShareTreatment(30);
         owned.MatchMaximum(200);
         Check(owned.Out, "no passive or shared revival");
-        Check(Rules.PlayerDamage(Rules.TurnedDamage,1)==6 && Rules.PlayerDamage(Rules.TurnedDamage,2)==10, "converted monster");
+        Check(Rules.PlayerDamage(Rules.MutantDamage,1)==6 && Rules.PlayerDamage(Rules.MutantDamage,2)==10, "mutant");
         Check(Rules.BlastDamage(2,6,60,20)==60 && Rules.BlastDamage(3,6,60,20)==20 &&
             Rules.BlastDamage(6,6,60,20)==0, "explosion ranges");
         var fresh = new Life(100);
@@ -130,15 +130,15 @@ public static class CombatChecks
             !Rules.ValidStrike(3,50), "remote weapon base damage");
         foreach (var type in Enum.GetValues<Kind>())
         {
-            Check(Rules.CanAttack(Kind.Pet,type) == (type == Kind.Turned || type == Kind.Monster), "pet target");
+            Check(Rules.CanAttack(Kind.Pet,type) == (type == Kind.Mutant || type == Kind.Monster), "pet target");
             Check(Rules.CanAttack(Kind.Monster,type) == (type == Kind.Player), "ordinary enemies ignore pets");
-            Check(Rules.CanAttack(Kind.Turned,type) == (type == Kind.Player || type == Kind.Pet), "turned target");
+            Check(Rules.CanAttack(Kind.Mutant,type) == (type == Kind.Player || type == Kind.Pet), "mutant target");
         }
-        Check(!Rules.CanAttack(Kind.Turned,Kind.Player,true) && !Rules.CanAttack(Kind.Monster,Kind.Player,true), "no aggro");
+        Check(!Rules.CanAttack(Kind.Mutant,Kind.Player,true) && !Rules.CanAttack(Kind.Monster,Kind.Player,true), "no aggro");
         for (int i=0;i<100;i++)
         {
-            Check(!Rules.CanTurn(false,100,i), "human");
-            Check(Rules.CanTurn(true,100,i) && !Rules.CanTurn(true,0,i), "impostor");
+            Check(!Rules.CanMutate(false,100,i), "human");
+            Check(Rules.CanMutate(true,100,i) && !Rules.CanMutate(true,0,i), "impostor");
         }
     }
 }
@@ -147,7 +147,7 @@ public static class CombatChecks
 Write-Output 'Health, rescue, attack rules and conversion probabilities passed.'
 $bin = "$PSScriptRoot/bin/Release/net6.0"
 $json = Get-Content "$PSScriptRoot/CombatMod.Localization.json" -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
-$keys = 'reset','down','out','help','DownedPercent','BleedPerSecond','PetCombat','PetDamage','TurnChance','FriendlyMode','FriendlyFixed','FriendlyPercent'
+$keys = 'reset','down','out','help','DownedPercent','BleedPerSecond','PetCombat','PetDamage','MutantChance','FriendlyMode','FriendlyFixed','FriendlyPercent'
 $keys += $keys[4..11] | ForEach-Object { $_ + 'Help' }
 foreach ($lang in 'ENGLISH','FRENCH','RUSSIAN','GERMAN','SPANISH','JAPANESE','SIMPLIFIED CHINESE','TRADITIONAL CHINESE','BR PORTUGESE') {
     foreach ($key in $keys) {
@@ -180,7 +180,7 @@ foreach ($key in $hooks.Keys) {
     if (@($t.Methods | Where-Object Name -eq $method).Count -ne 1) { throw "Invalid target $key" }
 }
 if ($hooks.Count -lt 27) { throw 'Incomplete hook check' }
-foreach ($target in 'InventoryManager.MeleeAttack','PlayerManager.TakeDamage','PlayerManager.Rpc_TakeDamage','PlayerManager.Rpc_CMD_Heal','Pet.EatCurrentFlesh','Pet.FinishEatingFlesh','CustomerKillingEntity.Spawned','CustomerKillingEntity.FindNearestPlayer','CustomerKillingEntity.BeginRunToExitAndFade','CustomerKillingEntity.DealDamageToPlayer','StoreBrowseBehaviour.DealDamageToPlayer','StoreManager.DealNonLethalDamageToPlayer') {
+foreach ($target in 'InventoryManager.MeleeAttack','PlayerManager.TakeDamage','PlayerManager.Rpc_TakeDamage','PlayerManager.Rpc_CMD_Heal','Pet.EatCurrentFlesh','Pet.FinishEatingFlesh','CustomerKillingEntity.Spawned','CustomerKillingEntity.Render','CustomerKillingEntity.OnDisable','CustomerKillingEntity.FindNearestPlayer','CustomerKillingEntity.BeginRunToExitAndFade','CustomerKillingEntity.DealDamageToPlayer','StoreBrowseBehaviour.DealDamageToPlayer','StoreManager.DealNonLethalDamageToPlayer') {
     if (!$hooks.ContainsKey($target)) { throw "Missing hook $target" }
 }
 foreach ($type in 'InventoryManager','PlayerManager') {

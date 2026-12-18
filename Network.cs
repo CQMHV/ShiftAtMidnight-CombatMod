@@ -82,14 +82,14 @@ public sealed partial class Plugin
         foreach (var pair in pets) display[pair.Key] = pair.Value.PetDisplay;
         if (peers.Count == 0 || Time.time < nextState) return;
         nextState = Time.time + .4f;
-        foreach (var pair in turned)
+        foreach (var pair in mutants)
         {
             if (!Live(pair.Value)) continue;
             var target = pair.Value.GetComponent<Hittable>();
             if (target) display[pair.Key] = (target.health, target.maxHealth, false);
         }
         var rakes = All<CustomerKillingEntity>()
-            .Where(r => Live(r)).Select(r => IdOf(r)).Concat(turned.Keys).Distinct().ToArray();
+            .Where(r => Live(r)).Select(r => IdOf(r)).Concat(mutants.Keys).Distinct().ToArray();
         var b = Packet(State, Rules.StateHeader + display.Count * Rules.HealthBytes + rakes.Length * 5);
         BitConverter.TryWriteBytes(b.AsSpan(20), display.Count);
         var rule = Friendly;
@@ -108,7 +108,7 @@ public sealed partial class Plugin
         foreach (var id in rakes)
         {
             BitConverter.TryWriteBytes(b.AsSpan(i), id);
-            b[i + 4] = turned.ContainsKey(id) ? (byte)1 : (byte)0;
+            b[i + 4] = mutants.ContainsKey(id) ? (byte)1 : (byte)0;
             i += 5;
         }
         Broadcast(b);

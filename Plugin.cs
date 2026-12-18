@@ -24,7 +24,7 @@ public sealed partial class Plugin : BasePlugin
     const string Id = "CQMHV.ShiftAtMidnight.CombatMod";
     static ModLocalizer text;
     static string L(string key) => text.GetLocalizedText(key);
-    static ConfigEntry<int> bleed, petCombat, bite, chance, scale, friendlyMode, friendlyFixed, friendlyPercent;
+    static ConfigEntry<int> bleed, petCombat, bite, mutantChance, scale, friendlyMode, friendlyFixed, friendlyPercent;
     static FriendlyRule roomRule;
     static FriendlyRule Friendly => Host ? new(friendlyMode.Value, friendlyFixed.Value, friendlyPercent.Value) : roomRule;
     static readonly Dictionary<ConfigEntryBase, string> entries = new();
@@ -82,7 +82,7 @@ public sealed partial class Plugin : BasePlugin
         bleed = Setting("BleedPerSecond", 1, 100);
         petCombat = Setting("PetCombat", 1, 1);
         bite = Setting("PetDamage", Rules.DefaultPetDamage, 1000);
-        chance = Setting("TurnChance", 66, 100);
+        mutantChance = Setting("MutantChance", 66, 100);
         friendlyMode = Setting("FriendlyMode", 2, 2);
         friendlyFixed = Setting("FriendlyFixed", 30, 1000);
         friendlyPercent = Setting("FriendlyPercent", 50, 500);
@@ -90,7 +90,7 @@ public sealed partial class Plugin : BasePlugin
         {
             Name = "CombatMod",
             Version = "1.1.0",
-            Description = "Host rules for downed players, fighting pets and transforming impostors."
+            Description = "Host rules for downed players, fighting pets and Mutants."
         });
         try
         {
@@ -105,7 +105,7 @@ public sealed partial class Plugin : BasePlugin
             Patch(typeof(PlayerManager), "Rpc_CMD_Revive", nameof(AllowRevive));
             Patch(typeof(PlayerManager), "Rpc_Downed", post: nameof(Down));
             Patch(typeof(PlayerManager), "Rpc_Revive", post: nameof(Revived));
-            Patch(typeof(Hittable), "Rpc_Die", nameof(Turn));
+            Patch(typeof(Hittable), "Rpc_Die", nameof(Mutate));
             Patch(typeof(Hittable), "SpawnFlesh", nameof(Flesh));
             Patch(typeof(CustomerKillingEntity), "Spawned", nameof(RakeSpawn));
             Patch(typeof(CustomerKillingEntity), "BeginRunToExitAndFade", nameof(AllowExit));
@@ -126,6 +126,7 @@ public sealed partial class Plugin : BasePlugin
                 Patch(typeof(InventoryManager), method, nameof(Aim), nameof(Fire));
             driver = AddComponent<Driver>();
             RegisterPetMotion();
+            Mutant.Register();
             Log.LogInfo("CombatMod 1.1.0 ready");
         }
         catch { Unload(); throw; }
@@ -133,6 +134,7 @@ public sealed partial class Plugin : BasePlugin
 
     public override bool Unload()
     {
+        Mutant.Unregister();
         UnregisterPetMotion();
         if (driver) Obj.Destroy(driver);
         Clear();

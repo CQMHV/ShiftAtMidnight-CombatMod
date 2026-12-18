@@ -18,8 +18,8 @@
         "FriendlyFixedHelp": "HP per hit in mode 1.",
         "FriendlyPercent": "Damage (%)",
         "FriendlyPercentHelp": "Percentage of base damage in mode 2.",
-        "TurnChance": "Transformation chance (%)",
-        "TurnChanceHelp": "Chance that a dead impostor becomes a slow Forest Rake."
+        "MutantChance": "Mutant chance (%)",
+        "MutantChanceHelp": "Chance that a slain impostor becomes a Mutant."
     },
     "SIMPLIFIED CHINESE": {
         "reset": "恢复默认",
@@ -40,8 +40,8 @@
         "FriendlyFixedHelp": "模式 1 下每次命中扣除的生命值。",
         "FriendlyPercent": "友伤比例（%）",
         "FriendlyPercentHelp": "模式 2 下按武器基础伤害的百分比计算。",
-        "TurnChance": "伪人转化概率（%）",
-        "TurnChanceHelp": "伪人死亡后变成缓慢森林怪的概率。"
+        "MutantChance": "变异体生成概率（%）",
+        "MutantChanceHelp": "伪人死亡后变成变异体的概率。"
     },
     "TRADITIONAL CHINESE": {
         "reset": "還原預設",
@@ -62,8 +62,8 @@
         "FriendlyFixedHelp": "模式 1 下每次命中扣除的生命值。",
         "FriendlyPercent": "友傷比例（%）",
         "FriendlyPercentHelp": "模式 2 下按武器基礎傷害的百分比計算。",
-        "TurnChance": "偽人轉化機率（%）",
-        "TurnChanceHelp": "偽人死亡後變成緩慢森林怪的機率。"
+        "MutantChance": "變異體生成機率（%）",
+        "MutantChanceHelp": "偽人死亡後變成變異體的機率。"
     },
     "JAPANESE": {
         "reset": "初期値",
@@ -84,8 +84,8 @@
         "FriendlyFixedHelp": "モード1で1回の命中ごとに減るHP。",
         "FriendlyPercent": "ダメージ倍率（%）",
         "FriendlyPercentHelp": "モード2で武器の基本ダメージに掛ける割合。",
-        "TurnChance": "変身確率（%）",
-        "TurnChanceHelp": "死亡した偽物が足の遅い森の怪物に変身する確率。"
+        "MutantChance": "変異体の出現確率（%）",
+        "MutantChanceHelp": "偽物が死亡時に変異体になる確率。"
     },
     "FRENCH": {
         "reset": "Réinitialiser",
@@ -106,8 +106,8 @@
         "FriendlyFixedHelp": "PV perdus par coup en mode 1.",
         "FriendlyPercent": "Dégâts (%)",
         "FriendlyPercentHelp": "Pourcentage des dégâts de base en mode 2.",
-        "TurnChance": "Transformation (%)",
-        "TurnChanceHelp": "Probabilité qu’un imposteur tué devienne un monstre lent de la forêt."
+        "MutantChance": "Apparition du mutant (%)",
+        "MutantChanceHelp": "Probabilité qu’un imposteur tué devienne un mutant."
     },
     "RUSSIAN": {
         "reset": "Сбросить",
@@ -128,8 +128,8 @@
         "FriendlyFixedHelp": "Потеря здоровья за попадание в режиме 1.",
         "FriendlyPercent": "Урон (%)",
         "FriendlyPercentHelp": "Процент базового урона оружия в режиме 2.",
-        "TurnChance": "Шанс превращения (%)",
-        "TurnChanceHelp": "Вероятность превращения убитого двойника в медленного лесного монстра."
+        "MutantChance": "Шанс появления мутанта (%)",
+        "MutantChanceHelp": "Вероятность превращения убитого двойника в мутанта."
     },
     "GERMAN": {
         "reset": "Zurücksetzen",
@@ -150,8 +150,8 @@
         "FriendlyFixedHelp": "LP pro Treffer in Modus 1.",
         "FriendlyPercent": "Schaden (%)",
         "FriendlyPercentHelp": "Anteil des Waffengrundschadens in Modus 2.",
-        "TurnChance": "Verwandlungschance (%)",
-        "TurnChanceHelp": "Chance, dass ein getöteter Doppelgänger zu einem langsamen Waldmonster wird."
+        "MutantChance": "Mutantenchance (%)",
+        "MutantChanceHelp": "Wahrscheinlichkeit, dass ein getöteter Doppelgänger zum Mutanten wird."
     },
     "SPANISH": {
         "reset": "Restablecer",
@@ -172,8 +172,8 @@
         "FriendlyFixedHelp": "Vida perdida por impacto en el modo 1.",
         "FriendlyPercent": "Daño (%)",
         "FriendlyPercentHelp": "Porcentaje del daño base del arma en el modo 2.",
-        "TurnChance": "Probabilidad de transformación (%)",
-        "TurnChanceHelp": "Probabilidad de que un impostor muerto se convierta en un monstruo lento del bosque."
+        "MutantChance": "Probabilidad de mutante (%)",
+        "MutantChanceHelp": "Probabilidad de que un impostor muerto se convierta en mutante."
     },
     "BR PORTUGESE": {
         "reset": "Restaurar",
@@ -194,7 +194,7 @@
         "FriendlyFixedHelp": "Vida perdida por acerto no modo 1.",
         "FriendlyPercent": "Dano (%)",
         "FriendlyPercentHelp": "Porcentagem do dano base da arma no modo 2.",
-        "TurnChance": "Chance de transformação (%)",
-        "TurnChanceHelp": "Chance de um impostor morto virar um monstro lento da floresta."
+        "MutantChance": "Chance de mutante (%)",
+        "MutantChanceHelp": "Chance de um impostor morto virar um mutante."
     }
 }

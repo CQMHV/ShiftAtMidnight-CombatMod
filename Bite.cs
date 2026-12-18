@@ -44,7 +44,7 @@ public sealed partial class Plugin
             uint victim = IdOf(target);
             float before = target.health;
             target.Hit(bite.Value, pet.transform.position, true, false, "Normal");
-            if (target && !target.die && target.health > 0 && target.health < before && turned.ContainsKey(victim))
+            if (target && !target.die && target.health > 0 && target.health < before && mutants.ContainsKey(victim))
                 SightFor(victim).Attackers[id] = pet;
         }
         return false;

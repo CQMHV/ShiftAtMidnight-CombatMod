@@ -20,7 +20,7 @@ Keep `CombatMod.dll` and `CombatMod.Localization.json` together in `BepInEx/plug
 - **Downed players** lose 1 HP per second by default and can still take damage. Rescue pauses bleeding. If the second health bar runs out, the player stays out until the next shift. Solo deaths and team wipes still end the run.
 - **Pets** seek threats within 12 metres of themselves or their identified owner. They can take friendly fire and blast damage. Each meal restores 5% of maximum HP. Healing yourself also heals your pet. Give pets distinct names to help identify their owners.
 - **Rescue a pet** by moving within 2.5 metres with a clear path and holding your interact key for three seconds. Aim away from other interactable objects. Your pet's health appears above your own. Other pets appear on the left within 8 metres. A pet that bleeds out drops one torso and returns next shift.
-- **Slain impostors** can turn into slower Forest Rakes. They prioritize visible players and remember pets that attack them until those pets go down. They leave customers alone.
+- **Slain impostors** can become Mutants. They prioritize visible players and remember pets that attack them until those pets go down. They leave customers alone.
 
 ## Host settings
 
@@ -32,12 +32,12 @@ Open **Mod Settings → CombatMod**. Each setting has a reset button. Labels fol
 | HP lost per second | 1 | Stop bleeding |
 | Pet combat | 1 | Disable pet combat |
 | Pet attack damage | 50 | Stop pet attacks |
-| Transformation chance (%) | 66 | Disable transformations |
+| Mutant chance (%) | 66 | Disable transformations |
 | Friendly fire balance | 2 (percentage) | Original fixed 30. Use 1 for custom fixed damage. |
 | Fixed damage | 30 | No damage in mode 1 |
 | Damage (%) | 50 | No damage in mode 2 |
 
-The host controls friendly fire. Converted enemies patrol when idle. Pets ignore retreating enemies and Forest Rakes that have yet to enter the play area.
+The host controls friendly fire. Mutants patrol when idle. Their running animation plays at 40% speed, with normal attack timing. Pets ignore retreating enemies and Forest Rakes that have yet to enter the play area.
 
 ## Verification
 

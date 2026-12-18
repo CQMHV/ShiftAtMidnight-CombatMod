@@ -37,8 +37,8 @@ public sealed partial class Plugin
         foreach (var r in All<CustomerKillingEntity>())
             if (Live(r) && !r.runningToExit && r.isActiveAndEnabled)
             {
-                if (turned.ContainsKey(IdOf(r)) && !r.hasReachedNearestNPC && !IsPetTarget(r, r.target)) petAttacks.Remove(IdOf(r));
-                enemies.Add(new(r, r.GetComponentInChildren<Hittable>(), turned.ContainsKey(IdOf(r)) ? Kind.Turned : Kind.Monster));
+                if (mutants.ContainsKey(IdOf(r)) && !r.hasReachedNearestNPC && !IsPetTarget(r, r.target)) petAttacks.Remove(IdOf(r));
+                enemies.Add(new(r, r.GetComponentInChildren<Hittable>(), Mutant.Classify(r)));
             }
         foreach (var e in All<ChaseNearestPlayer>())
             if (Live(e) && e.chasing && !e.ended)
@@ -57,7 +57,7 @@ public sealed partial class Plugin
         if (body is CustomerKillingEntity r)
         {
             if (!Live(r) || !r.isActiveAndEnabled || r.runningToExit || r.startedFadingAway) return false;
-            if (turned.ContainsKey(IdOf(r))) return true;
+            if (mutants.ContainsKey(IdOf(r))) return true;
         }
         if (store.forestRakes != null)
             foreach (var holder in store.forestRakes)
