@@ -129,6 +129,8 @@ internal readonly record struct FriendlyRule(int Mode, int Fixed, int Percent)
 
 internal static class Rules
 {
+    // Standard player walking speed / native Forest Rake running speed.
+    public const float MutantRunSpeed = 4f / 10f;
     public const int MutantDamage = 10;
     public const float PetChaseSpeed = 7f;
     public const int DefaultPetDamage = 50;

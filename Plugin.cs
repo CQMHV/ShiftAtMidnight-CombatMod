@@ -108,6 +108,8 @@ public sealed partial class Plugin : BasePlugin
             Patch(typeof(Hittable), "Rpc_Die", nameof(Mutate));
             Patch(typeof(Hittable), "SpawnFlesh", nameof(Flesh));
             Patch(typeof(CustomerKillingEntity), "Spawned", nameof(RakeSpawn));
+            Patch(typeof(CustomerKillingEntity), "Render", post: nameof(UpdateMutantRun));
+            Patch(typeof(CustomerKillingEntity), "OnDisable", nameof(ResetMutantRun));
             Patch(typeof(CustomerKillingEntity), "BeginRunToExitAndFade", nameof(AllowExit));
             Patch(typeof(CustomerKillingEntity), "FindNearestNPC", nameof(FindNpc));
             Patch(typeof(CustomerKillingEntity), "FindNearestPlayer", nameof(AllowNpc));

@@ -40,7 +40,7 @@ public sealed partial class Plugin
         foreach (var id in locked.Keys.ToArray()) Unlock(id);
         Detach();
         downed.Clear(); since.Clear(); pets.Clear(); display.Clear(); players.Clear(); animals.Clear();
-        replaced.Clear(); mutants.Clear(); senses.Clear();
+        replaced.Clear(); mutants.Clear(); senses.Clear(); ClearMutantRuns();
         classifications.Clear();
         foreach (var id in pending.Keys.ToArray())
             if (!pending[id].Entity || !pending[id].Entity.Object || !pending[id].Entity.Object.IsValid)
@@ -181,7 +181,7 @@ public sealed partial class Plugin
             foreach (var monster in mutants.Values)
                 if (Live(monster)) FusionNetworkManager.Instance.DestroyItem(monster.gameObject);
         }
-        mutants.Clear(); senses.Clear();
+        mutants.Clear(); senses.Clear(); ClearMutantRuns();
         nextScan = 0;
     }
 

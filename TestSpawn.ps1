@@ -4,6 +4,9 @@ $body = $source.Substring($source.IndexOf('[ThreadStatic]'), $source.IndexOf('st
 $species = Get-Content "$PSScriptRoot/Mutant.cs" -Raw
 $species = $species.Substring($species.IndexOf('static class Mutant'))
 $species = $species.Substring(0, $species.LastIndexOf('}'))
+$motion = Get-Content "$PSScriptRoot/MutantMotion.cs" -Raw
+$motion = $motion.Substring($motion.IndexOf('static readonly Dictionary'))
+$motion = $motion.Substring(0, $motion.LastIndexOf('}'))
 $test = @'
 using System;
 using System.Collections.Generic;
@@ -31,8 +34,21 @@ public static class SpawnChecks
     {
         public T GetComponent<T>() where T:class => this as T;
     }
+    static class Rules { public const float MutantRunSpeed = .4f; }
+    static void Warn(Exception ex) => throw ex;
+    class Animator : Ref
+    {
+        public bool isInitialized = true, transition = false, run = true;
+        public float speed = 1;
+        public Animator GetCurrentAnimatorStateInfo(int layer) => this;
+        public bool IsName(string name) => run && name == "Base Layer.RakeRunning";
+        public bool IsInTransition(int layer) => transition;
+    }
     class CustomerKillingEntity : Component
     {
+        public Animator anim = new();
+        public int GetInstanceID() => GetHashCode();
+        public bool attacking = false, hasReachedNearestNPC = false;
         public Hittable hit = new();
         public new T GetComponent<T>() where T:class => hit as T;
         public Net Object = new();
@@ -52,7 +68,7 @@ public static class SpawnChecks
     }
     static Dictionary<uint,CustomerKillingEntity> mutants=new();
     static bool Live(CustomerKillingEntity e) => e.Runner;
-'@ + $species + $body + @'
+'@ + $motion + $species + $body + @'
     public static void Run()
     {
         var host = new CustomerKillingEntity { HasStateAuthority=true };
@@ -69,6 +85,13 @@ public static class SpawnChecks
         const string key = "CQMHV.ShiftAtMidnight.IsMutant";
         var query = (Func<Component,bool?>)AppDomain.CurrentDomain.GetData(key);
         if (query(host) != true || query(original) != false || query(new CustomerKillingEntity()) != false) throw new Exception("host species");
+        UpdateMutantRun(host);
+        UpdateMutantRun(host);
+        UpdateMutantRun(original);
+        if (host.anim.speed != .4f || original.anim.speed != 1) throw new Exception("mutant only, once");
+        host.attacking = true;
+        UpdateMutantRun(host);
+        if (host.anim.speed != 1) throw new Exception("attack speed");
         Host = false;
         var a=new CustomerKillingEntity();
         var b=new CustomerKillingEntity();
@@ -84,6 +107,19 @@ public static class SpawnChecks
             b.hit.ignoreRunAwayEvent || b.hit.health!=100000) throw new Exception("proxy health and death");
         if (!a.Quiet || !b.Native || !b.particles.enabled || b.sound.mute || !b.visuals[0].enabled || b.visuals[2].enabled) throw new Exception("late state");
         if (query(a) != true || query(b) != false) throw new Exception("guest species");
+        UpdateMutantRun(a);
+        if (a.anim.speed != .4f) throw new Exception("guest mutant run");
+        a.anim.transition = true;
+        UpdateMutantRun(a);
+        if (a.anim.speed != 1) throw new Exception("transition speed");
+        a.anim.transition = false;
+        a.anim.run = false;
+        UpdateMutantRun(a);
+        if (a.anim.speed != 1) throw new Exception("non-run animation");
+        a.anim.run = true;
+        UpdateMutantRun(a);
+        ClearMutantRuns();
+        if (a.anim.speed != 1) throw new Exception("restore animation");
         Mutant.Unregister();
         if (AppDomain.CurrentDomain.GetData(key) != null) throw new Exception("unload species");
         var unknown = new CustomerKillingEntity();

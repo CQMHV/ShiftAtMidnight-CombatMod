@@ -12,6 +12,7 @@ public static class CombatChecks
 
     public static void Run()
     {
+        Check(Rules.MutantRunSpeed == .4f, "mutant run animation");
         Check(Rules.MutantHealth(1)==380 && Rules.MutantHealth(2)==470 &&
             Rules.MutantHealth(3)==560 && Rules.MutantHealth(4)==650, "Shrieking Doll Lv.1 health scaling");
         Check(Rules.ValidState(36,0) && Rules.ValidState(72,2), "health and rake sections");
